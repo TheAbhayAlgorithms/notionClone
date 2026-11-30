@@ -1,26 +1,47 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:is(.dark *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --sidebar: #f7f7f5;
+  --sidebar-foreground: #37352f;
+  --border: #e5e5e3;
+  --muted: #f4f4f2;
+  --muted-foreground: #787774;
+  --accent: #efefed;
+  --accent-foreground: #171717;
+}
+
+.dark {
+  --background: #191919;
+  --foreground: #e6e6e4;
+  --sidebar: #202020;
+  --sidebar-foreground: #d3d3d1;
+  --border: #2f2f2f;
+  --muted: #252525;
+  --muted-foreground: #9b9a97;
+  --accent: #2c2c2c;
+  --accent-foreground: #e6e6e4;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
