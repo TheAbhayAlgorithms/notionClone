@@ -53,6 +53,7 @@ model User {
   comments        Comment[]
   notifications   Notification[]
   pagePermissions PagePermission[]
+  pageFavorites   PageFavorite[]
   uploadedFiles   File[]
 
   @@map("users")
@@ -175,6 +176,7 @@ model Page {
   versions      PageVersion[]
   comments      Comment[]
   permissions   PagePermission[]
+  favorites     PageFavorite[]
   shareLinks    ShareLink[]
   files         File[]
 
@@ -183,6 +185,18 @@ model Page {
   @@index([searchTsv], type: Gin)
   @@index([properties], type: Gin)
   @@map("pages")
+}
+
+model PageFavorite {
+  userId    String   @map("user_id") @db.Uuid
+  pageId    String   @map("page_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@id([userId, pageId])
+  @@map("page_favorites")
 }
 
 model Block {
