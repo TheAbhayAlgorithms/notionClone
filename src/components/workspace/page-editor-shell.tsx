@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useWorkspacePages } from "@/components/workspace/workspace-pages-context";
 import type { VersionedPageDocument } from "@/lib/editor-schema";
 import { cn } from "@/lib/utils";
+import type { BacklinkItem } from "@/server/services/blocks";
 import type { PageDetail } from "@/server/services/pages";
 
 const EMOJI_OPTIONS = ["📄", "📝", "🚀", "📚", "💡", "🎯", "🧠", "✅", "🔥", "🌿", "⚡", "🎨"];
@@ -22,9 +23,11 @@ const COVER_PRESETS = [
 export function PageEditorShell({
   initialPage,
   initialContent,
+  initialBacklinks = [],
 }: {
   initialPage: PageDetail;
   initialContent: VersionedPageDocument;
+  initialBacklinks?: BacklinkItem[];
 }) {
   const { workspaceId, updatePageLocal, savePageMeta, toggleFavorite, archivePage } =
     useWorkspacePages();
@@ -336,6 +339,27 @@ export function PageEditorShell({
         pageId={initialPage.id}
         initialContent={initialContent}
       />
+
+      {initialBacklinks.length > 0 && (
+        <section data-testid="page-backlinks" className="border-t border-border pt-4 space-y-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Backlinks ({initialBacklinks.length})
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {initialBacklinks.map((link) => (
+              <Link
+                key={link.pageId}
+                href={`/w/${workspaceId}/${link.pageId}`}
+                data-testid={`backlink-${link.pageId}`}
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1 text-xs font-medium hover:bg-accent"
+              >
+                <span>{link.icon ?? "📄"}</span>
+                <span>{link.title || "Untitled"}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

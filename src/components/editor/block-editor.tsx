@@ -5,6 +5,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { ImagePlus, Redo2, Undo2 } from "lucide-react";
 import { BlockHandleOverlay } from "@/components/editor/block-handle-overlay";
 import { createEditorExtensions } from "@/components/editor/extensions";
+import type { WorkspaceSuggestionSource } from "@/components/editor/extensions/trigger-menus";
 import { FloatingToolbar } from "@/components/editor/floating-toolbar";
 import { isLikelyMarkdown, parseMarkdownToTipTapBlocks } from "@/lib/editor-markdown";
 import {
@@ -12,6 +13,7 @@ import {
   type TipTapDocument,
   type VersionedPageDocument,
 } from "@/lib/editor-schema";
+import type { QuickFindMember, QuickFindPage } from "@/server/services/quick-find";
 
 interface BlockEditorProps {
   workspaceId: string;
@@ -19,10 +21,56 @@ interface BlockEditorProps {
   initialContent: VersionedPageDocument;
 }
 
+const quickFindCache = new Map<string, { pages: QuickFindPage[]; members: QuickFindMember[] }>();
+
 export function BlockEditor({ workspaceId, pageId, initialContent }: BlockEditorProps) {
   const [saveStatus, setSaveStatus] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
   const containerRef = React.useRef<HTMLDivElement>(null);
   const saveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const fetchQuickFind = React.useCallback(async () => {
+    const res = await fetch(`/api/workspaces/${workspaceId}/quick-find`);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        pages: QuickFindPage[];
+        members: QuickFindMember[];
+      };
+      quickFindCache.set(workspaceId, data);
+      return data;
+    }
+    return quickFindCache.get(workspaceId) ?? { pages: [], members: [] };
+  }, [workspaceId]);
+
+  React.useEffect(() => {
+    void fetchQuickFind();
+  }, [fetchQuickFind]);
+
+  const suggestionSource = React.useMemo<WorkspaceSuggestionSource>(
+    () => ({
+      getQuickFind: async () => {
+        const cached = quickFindCache.get(workspaceId);
+        if (cached) {
+          void fetchQuickFind();
+          return cached;
+        }
+        return fetchQuickFind();
+      },
+      createPageFromLink: async (title: string) => {
+        const res = await fetch(`/api/workspaces/${workspaceId}/pages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ parentId: pageId, title }),
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as {
+          page: { id: string; title: string; icon: string | null };
+        };
+        void fetchQuickFind();
+        return data.page;
+      },
+    }),
+    [workspaceId, pageId, fetchQuickFind]
+  );
 
   const uploadImage = React.useCallback(
     async (file: File): Promise<string | null> => {
@@ -76,8 +124,15 @@ export function BlockEditor({ workspaceId, pageId, initialContent }: BlockEditor
   );
 
   const extensions = React.useMemo(
-    () => createEditorExtensions({ uploadImage, resolveBookmark }),
-    [uploadImage, resolveBookmark]
+    () =>
+      createEditorExtensions({
+        workspaceId,
+        uploadImage,
+        resolveBookmark,
+        suggestionSource,
+        enableTriggers: true,
+      }),
+    [workspaceId, uploadImage, resolveBookmark, suggestionSource]
   );
 
   const editor = useEditor({
@@ -93,7 +148,6 @@ export function BlockEditor({ workspaceId, pageId, initialContent }: BlockEditor
         const clipboard = event.clipboardData;
         if (!clipboard) return false;
 
-        // 1. Clipboard image paste
         const files = Array.from(clipboard.files ?? []);
         const imageFile = files.find((f) => f.type.startsWith("image/"));
         if (imageFile) {
@@ -112,7 +166,6 @@ export function BlockEditor({ workspaceId, pageId, initialContent }: BlockEditor
           return true;
         }
 
-        // 2. Plain Markdown paste (when no rich HTML is provided)
         const html = clipboard.getData("text/html");
         const plain = clipboard.getData("text/plain");
         if (!html && plain && isLikelyMarkdown(plain)) {
@@ -126,7 +179,6 @@ export function BlockEditor({ workspaceId, pageId, initialContent }: BlockEditor
           return true;
         }
 
-        // 3. Rich HTML & plain text fallback handled by ProseMirror
         return false;
       },
     },

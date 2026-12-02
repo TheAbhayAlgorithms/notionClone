@@ -18,17 +18,28 @@ import {
   type BookmarkOptions,
   type ImageBlockOptions,
 } from "@/components/editor/extensions/custom-nodes";
+import { MentionNode, PageLinkNode } from "@/components/editor/extensions/mention-link-nodes";
 import { CustomTaskItem } from "@/components/editor/extensions/todo-shortcut";
+import {
+  MentionMenuExtension,
+  PageLinkMenuExtension,
+  SlashMenuExtension,
+  type WorkspaceSuggestionSource,
+} from "@/components/editor/extensions/trigger-menus";
 
 const lowlight = createLowlight(common);
 
 export interface EditorExtensionOptions {
+  workspaceId?: string;
   uploadImage?: ImageBlockOptions["uploadImage"];
   resolveBookmark?: BookmarkOptions["resolveBookmark"];
+  suggestionSource?: WorkspaceSuggestionSource;
+  enableTriggers?: boolean;
 }
 
 export function createEditorExtensions(options: EditorExtensionOptions = {}): AnyExtension[] {
-  return [
+  const workspaceId = options.workspaceId ?? "";
+  const extensions: AnyExtension[] = [
     StarterKit.configure({
       codeBlock: false,
       heading: { levels: [1, 2, 3] },
@@ -49,7 +60,7 @@ export function createEditorExtensions(options: EditorExtensionOptions = {}): An
     TableHeader,
     TableCell,
     Placeholder.configure({
-      placeholder: "Start typing, or use markdown shortcuts (#, -, [], >, ---, ```)...",
+      placeholder: "Type '/' for commands, '@' to mention, or '[[' to link a page...",
     }),
     ToggleNode,
     CalloutNode,
@@ -57,5 +68,17 @@ export function createEditorExtensions(options: EditorExtensionOptions = {}): An
     BookmarkNode.configure({ resolveBookmark: options.resolveBookmark }),
     ColumnsNode,
     ColumnNode,
+    MentionNode.configure({ workspaceId }),
+    PageLinkNode.configure({ workspaceId }),
   ];
+
+  if (options.enableTriggers) {
+    extensions.push(
+      SlashMenuExtension,
+      MentionMenuExtension.configure({ source: options.suggestionSource }),
+      PageLinkMenuExtension.configure({ source: options.suggestionSource })
+    );
+  }
+
+  return extensions;
 }

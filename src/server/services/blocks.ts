@@ -1,9 +1,11 @@
 import { MembershipRole, Prisma } from "@prisma/client";
 import { generateKeyBetween } from "fractional-indexing";
 import { db } from "@/lib/db";
+import { extractLinkedPageIds } from "@/lib/backlinks";
 import {
   buildDocumentFromStoredBlocks,
   CURRENT_DOC_SCHEMA_VERSION,
+  isStoredBlockEnvelope,
   type TipTapDocument,
   type VersionedPageDocument,
 } from "@/lib/editor-schema";
@@ -202,4 +204,54 @@ export async function resolveBookmarkMetadata(
   } catch {
     return { url: rawUrl, title: fallbackTitle, description: "" };
   }
+}
+
+export interface BacklinkItem {
+  pageId: string;
+  title: string;
+  icon: string | null;
+}
+
+export async function getPageBacklinks(
+  workspaceId: string,
+  targetPageId: string
+): Promise<BacklinkItem[]> {
+  await requireMember(workspaceId, MembershipRole.guest);
+
+  const blocks = await db.block.findMany({
+    where: {
+      page: {
+        workspaceId,
+        isArchived: false,
+        id: { not: targetPageId },
+      },
+    },
+    select: {
+      content: true,
+      page: {
+        select: {
+          id: true,
+          title: true,
+          icon: true,
+        },
+      },
+    },
+  });
+
+  const seen = new Map<string, BacklinkItem>();
+  for (const row of blocks) {
+    if (seen.has(row.page.id)) continue;
+    const node = isStoredBlockEnvelope(row.content) ? row.content.node : null;
+    if (!node) continue;
+    const linkedIds = extractLinkedPageIds(node);
+    if (linkedIds.includes(targetPageId)) {
+      seen.set(row.page.id, {
+        pageId: row.page.id,
+        title: row.page.title,
+        icon: row.page.icon,
+      });
+    }
+  }
+
+  return Array.from(seen.values());
 }

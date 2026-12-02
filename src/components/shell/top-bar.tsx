@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Menu, PanelLeft } from "lucide-react";
+import { HelpCircle, Menu, PanelLeft, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 
@@ -9,9 +9,19 @@ interface TopBarProps {
   isSidebarOpen: boolean;
   onOpenSidebar: () => void;
   title?: string;
+  hasWorkspace?: boolean;
+  onOpenCommandPalette?: () => void;
+  onOpenShortcuts?: () => void;
 }
 
-export function TopBar({ isSidebarOpen, onOpenSidebar, title = "Workspace" }: TopBarProps) {
+export function TopBar({
+  isSidebarOpen,
+  onOpenSidebar,
+  title = "Workspace",
+  hasWorkspace = false,
+  onOpenCommandPalette,
+  onOpenShortcuts,
+}: TopBarProps) {
   return (
     <header
       data-testid="app-topbar"
@@ -32,7 +42,33 @@ export function TopBar({ isSidebarOpen, onOpenSidebar, title = "Workspace" }: To
         )}
         <span className="text-sm font-medium text-muted-foreground">{title}</span>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
+        {hasWorkspace && onOpenCommandPalette && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onOpenCommandPalette}
+            data-testid="open-command-palette"
+            className="h-8 gap-2 text-xs text-muted-foreground"
+          >
+            <Search className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Search</span>
+            <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd>
+          </Button>
+        )}
+        {hasWorkspace && onOpenShortcuts && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Keyboard shortcuts"
+            onClick={onOpenShortcuts}
+            data-testid="open-shortcuts-dialog"
+          >
+            <HelpCircle className="h-4 w-4" />
+          </Button>
+        )}
         <ThemeToggle />
       </div>
     </header>
