@@ -11,6 +11,7 @@ import {
   WorkspaceSwitcher,
   type SwitcherWorkspace,
 } from "@/components/workspace/workspace-switcher";
+import { SidebarPageTree } from "@/components/workspace/sidebar-page-tree";
 import { cn } from "@/lib/utils";
 
 export interface ShellUser {
@@ -88,7 +89,7 @@ export function Sidebar({ isOpen, onClose, currentWorkspace, workspaces, user }:
           </Button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2">
+        <div className="flex-1 overflow-y-auto p-2 space-y-4">
           {navItems.length > 0 ? (
             <nav className="space-y-0.5" aria-label="Workspace navigation">
               {navItems.map((item) => {
@@ -115,6 +116,7 @@ export function Sidebar({ isOpen, onClose, currentWorkspace, workspaces, user }:
               Sign in to access your workspaces, members, and settings.
             </p>
           )}
+          {currentWorkspace && <SidebarPageTree />}
         </div>
 
         {user && (

@@ -2,9 +2,11 @@ import * as React from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AppShell } from "@/components/shell/app-shell";
+import { WorkspacePagesProvider } from "@/components/workspace/workspace-pages-context";
 import { auth } from "@/server/auth";
 import { ForbiddenError } from "@/server/errors";
 import { requireMember } from "@/server/permissions";
+import { listChildren, listFavorites, listRecentPages } from "@/server/services/pages";
 import { listUserWorkspaces } from "@/server/services/workspaces";
 import { uuidParamSchema } from "@/server/validation/auth-workspaces";
 
@@ -37,25 +39,38 @@ async function WorkspaceShellLoader({
     throw error;
   }
 
-  const workspaces = await listUserWorkspaces(session.user.id);
+  const [workspaces, initialRootPages, initialFavorites, initialRecent] = await Promise.all([
+    listUserWorkspaces(session.user.id),
+    listChildren(workspaceId, null),
+    listFavorites(workspaceId),
+    listRecentPages(workspaceId),
+  ]);
+
   const currentWorkspace = workspaces.find((w) => w.id === workspaceId);
   if (!currentWorkspace) {
     notFound();
   }
 
   return (
-    <AppShell
-      currentWorkspace={currentWorkspace}
-      workspaces={workspaces}
-      user={{
-        id: session.user.id,
-        name: session.user.name ?? null,
-        email: session.user.email,
-        avatarUrl: session.user.avatarUrl ?? session.user.image ?? null,
-      }}
+    <WorkspacePagesProvider
+      workspaceId={workspaceId}
+      initialRootPages={initialRootPages}
+      initialFavorites={initialFavorites}
+      initialRecent={initialRecent}
     >
-      {children}
-    </AppShell>
+      <AppShell
+        currentWorkspace={currentWorkspace}
+        workspaces={workspaces}
+        user={{
+          id: session.user.id,
+          name: session.user.name ?? null,
+          email: session.user.email,
+          avatarUrl: session.user.avatarUrl ?? session.user.image ?? null,
+        }}
+      >
+        {children}
+      </AppShell>
+    </WorkspacePagesProvider>
   );
 }
 
