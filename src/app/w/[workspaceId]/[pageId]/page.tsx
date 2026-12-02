@@ -2,7 +2,9 @@ import * as React from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { PageEditorShell } from "@/components/workspace/page-editor-shell";
+import type { VersionedPageDocument } from "@/lib/editor-schema";
 import { NotFoundError } from "@/server/errors";
+import { loadPageContent } from "@/server/services/blocks";
 import { getPage, type PageDetail } from "@/server/services/pages";
 import { uuidParamSchema } from "@/server/validation/auth-workspaces";
 
@@ -21,8 +23,12 @@ async function PageDetailLoader({
   }
 
   let page: PageDetail;
+  let content: VersionedPageDocument;
   try {
-    page = await getPage(wsParsed.data, pageParsed.data);
+    [page, content] = await Promise.all([
+      getPage(wsParsed.data, pageParsed.data),
+      loadPageContent(wsParsed.data, pageParsed.data),
+    ]);
   } catch (error) {
     if (error instanceof NotFoundError) {
       notFound();
@@ -30,7 +36,7 @@ async function PageDetailLoader({
     throw error;
   }
 
-  return <PageEditorShell key={page.id} initialPage={page} />;
+  return <PageEditorShell key={page.id} initialPage={page} initialContent={content} />;
 }
 
 export default function WorkspacePageRoute({

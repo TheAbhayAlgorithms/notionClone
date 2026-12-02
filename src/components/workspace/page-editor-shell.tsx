@@ -3,8 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { ChevronRight, ImageIcon, Smile, Star, Trash2, Upload, X } from "lucide-react";
+import { BlockEditor } from "@/components/editor/block-editor";
 import { Button } from "@/components/ui/button";
 import { useWorkspacePages } from "@/components/workspace/workspace-pages-context";
+import type { VersionedPageDocument } from "@/lib/editor-schema";
 import { cn } from "@/lib/utils";
 import type { PageDetail } from "@/server/services/pages";
 
@@ -17,7 +19,13 @@ const COVER_PRESETS = [
   "linear-gradient(120deg, #f6d365 0%, #fda085 100%)",
 ];
 
-export function PageEditorShell({ initialPage }: { initialPage: PageDetail }) {
+export function PageEditorShell({
+  initialPage,
+  initialContent,
+}: {
+  initialPage: PageDetail;
+  initialContent: VersionedPageDocument;
+}) {
   const { workspaceId, updatePageLocal, savePageMeta, toggleFavorite, archivePage } =
     useWorkspacePages();
 
@@ -322,13 +330,12 @@ export function PageEditorShell({ initialPage }: { initialPage: PageDetail }) {
         />
       </div>
 
-      {/* Empty body placeholder (M4 builds the block editor) */}
-      <div
-        data-testid="page-body-placeholder"
-        className="rounded-lg border border-dashed border-border p-8 text-sm text-muted-foreground"
-      >
-        Empty page body. The block editor will be built in Module M4.
-      </div>
+      {/* TipTap Block Editor */}
+      <BlockEditor
+        workspaceId={workspaceId}
+        pageId={initialPage.id}
+        initialContent={initialContent}
+      />
     </div>
   );
 }
