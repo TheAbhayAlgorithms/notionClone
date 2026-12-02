@@ -8,9 +8,10 @@ import { ThemeToggle } from "@/components/shell/theme-toggle";
 interface TopBarProps {
   isSidebarOpen: boolean;
   onOpenSidebar: () => void;
+  title?: string;
 }
 
-export function TopBar({ isSidebarOpen, onOpenSidebar }: TopBarProps) {
+export function TopBar({ isSidebarOpen, onOpenSidebar, title = "Workspace" }: TopBarProps) {
   return (
     <header
       data-testid="app-topbar"
@@ -29,7 +30,7 @@ export function TopBar({ isSidebarOpen, onOpenSidebar }: TopBarProps) {
             <Menu className="h-4 w-4 md:hidden" />
           </Button>
         )}
-        <span className="text-sm font-medium text-muted-foreground">Workspace</span>
+        <span className="text-sm font-medium text-muted-foreground">{title}</span>
       </div>
       <div className="flex items-center gap-2">
         <ThemeToggle />
