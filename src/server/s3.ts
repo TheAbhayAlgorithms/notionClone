@@ -65,6 +65,28 @@ export async function uploadAvatarToS3(
   return key;
 }
 
+export async function uploadPageCoverToS3(
+  workspaceId: string,
+  pageId: string,
+  buffer: Buffer,
+  mimeType: string
+): Promise<string> {
+  const ext = MIME_TO_EXT[mimeType] ?? "png";
+  const key = `covers/${workspaceId}/${pageId}/${crypto.randomUUID()}.${ext}`;
+
+  await ensureBucketExists();
+  await s3Client.send(
+    new PutObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: key,
+      Body: buffer,
+      ContentType: mimeType,
+    })
+  );
+
+  return key;
+}
+
 export async function getObjectFromS3(key: string): Promise<{
   body: Uint8Array;
   contentType: string;
