@@ -74,22 +74,34 @@ test("create, nest, drag-reparent/reorder, favorite, archive, and restore pages"
   await expect(betaEditor.getByTestId("page-save-status")).toHaveText("Saved");
 
   // 4. Drag Beta inside Alpha (reparent)
-  await dragToTarget(
-    page,
-    page.getByTestId(`sidebar-page-link-${betaId}`),
-    page.getByTestId(`page-drop-inside-${alphaId}`)
-  );
+  const [moveIntoRes] = await Promise.all([
+    page.waitForResponse(
+      (res) => res.url().includes(`/pages/${betaId}/move`) && res.request().method() === "POST"
+    ),
+    dragToTarget(
+      page,
+      page.getByTestId(`sidebar-page-link-${betaId}`),
+      page.getByTestId(`page-drop-inside-${alphaId}`)
+    ),
+  ]);
+  expect(moveIntoRes.ok()).toBe(true);
 
   // Verify Beta appears nested under Alpha
   const alphaNode = page.getByTestId(`tree-node-${alphaId}`);
   await expect(alphaNode.getByTestId(`sidebar-page-link-${betaId}`)).toBeVisible();
 
   // 5. Drag Beta before Child One (reorder within Alpha)
-  await dragToTarget(
-    page,
-    alphaNode.getByTestId(`sidebar-page-link-${betaId}`),
-    alphaNode.getByTestId(`page-drop-before-${childId}`)
-  );
+  const [moveBeforeRes] = await Promise.all([
+    page.waitForResponse(
+      (res) => res.url().includes(`/pages/${betaId}/move`) && res.request().method() === "POST"
+    ),
+    dragToTarget(
+      page,
+      alphaNode.getByTestId(`sidebar-page-link-${betaId}`),
+      alphaNode.getByTestId(`page-drop-before-${childId}`)
+    ),
+  ]);
+  expect(moveBeforeRes.ok()).toBe(true);
 
   // Refresh browser and verify tree state & order persist
   await page.reload();

@@ -20,34 +20,30 @@ async function HomeSessionContent() {
   }
 
   return (
-    <AppShell>
-      <div className="mx-auto max-w-3xl space-y-6">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-bold tracking-tight">Welcome to NotionClone</h1>
-          <p className="text-muted-foreground">
-            Your all-in-one workspace for notes, docs, wikis, databases, and tasks.
-          </p>
-        </div>
-        <div>
-          <Link href="/sign-in">
-            <Button data-testid="home-sign-in-link">Sign in to get started</Button>
-          </Link>
-        </div>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="space-y-2">
+        <h1 className="text-3xl font-bold tracking-tight">Welcome to NotionClone</h1>
+        <p className="text-muted-foreground">
+          Your all-in-one workspace for notes, docs, wikis, databases, and tasks.
+        </p>
       </div>
-    </AppShell>
+      <div>
+        <Link href="/sign-in">
+          <Button data-testid="home-sign-in-link">Sign in to get started</Button>
+        </Link>
+      </div>
+    </div>
   );
 }
 
 export default function HomePage() {
   return (
-    <React.Suspense
-      fallback={
-        <AppShell>
-          <div className="mx-auto max-w-3xl text-sm text-muted-foreground">Loading...</div>
-        </AppShell>
-      }
-    >
-      <HomeSessionContent />
-    </React.Suspense>
+    <AppShell>
+      <React.Suspense
+        fallback={<div className="mx-auto max-w-3xl text-sm text-muted-foreground">Loading...</div>}
+      >
+        <HomeSessionContent />
+      </React.Suspense>
+    </AppShell>
   );
 }
