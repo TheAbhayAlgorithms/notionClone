@@ -31,6 +31,8 @@ export interface PageDetail {
   id: string;
   workspaceId: string;
   parentId: string | null;
+  databaseId: string | null;
+  kind: PageKind;
   title: string;
   icon: string | null;
   coverUrl: string | null;
@@ -59,8 +61,8 @@ export async function listChildren(
     where: {
       workspaceId,
       parentId,
+      databaseId: null,
       isArchived: false,
-      kind: PageKind.page,
     },
     select: {
       id: true,
@@ -106,8 +108,8 @@ export async function listFavorites(workspaceId: string): Promise<PageTreeNode[]
       userId: actor.userId,
       page: {
         workspaceId,
+        databaseId: null,
         isArchived: false,
-        kind: PageKind.page,
       },
     },
     include: {
@@ -150,8 +152,8 @@ export async function listRecentPages(workspaceId: string, limit = 5): Promise<P
   const pages = await db.page.findMany({
     where: {
       workspaceId,
+      databaseId: null,
       isArchived: false,
-      kind: PageKind.page,
     },
     select: {
       id: true,
@@ -195,8 +197,8 @@ export async function listTrash(workspaceId: string): Promise<TrashPageItem[]> {
   const pages = await db.page.findMany({
     where: {
       workspaceId,
+      databaseId: null,
       isArchived: true,
-      kind: PageKind.page,
     },
     select: {
       id: true,
@@ -279,6 +281,8 @@ export async function getPage(workspaceId: string, pageId: string): Promise<Page
       id: true,
       workspaceId: true,
       parentId: true,
+      databaseId: true,
+      kind: true,
       title: true,
       icon: true,
       coverUrl: true,
@@ -308,6 +312,8 @@ export async function getPage(workspaceId: string, pageId: string): Promise<Page
     id: page.id,
     workspaceId: page.workspaceId,
     parentId: page.parentId,
+    databaseId: page.databaseId,
+    kind: page.kind,
     title: page.title,
     icon: page.icon,
     coverUrl: page.coverUrl,

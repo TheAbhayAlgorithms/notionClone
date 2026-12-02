@@ -1,4 +1,4 @@
-import { MembershipRole, PageKind } from "@prisma/client";
+import { MembershipRole } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireMember } from "@/server/permissions";
 
@@ -28,8 +28,8 @@ export async function quickFindWorkspace(
     db.page.findMany({
       where: {
         workspaceId,
+        databaseId: null,
         isArchived: false,
-        kind: PageKind.page,
         ...(trimmed
           ? {
               title: {
