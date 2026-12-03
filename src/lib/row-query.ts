@@ -382,7 +382,19 @@ export function useRowQuery(
       }
     };
     window.addEventListener("db-rows-updated", handler);
-    return () => window.removeEventListener("db-rows-updated", handler);
+
+    let es: EventSource | null = null;
+    if (typeof EventSource !== "undefined") {
+      es = new EventSource(`/api/workspaces/${workspaceId}/databases/${databaseId}/events`);
+      es.onmessage = () => {
+        void reloadDatabase();
+      };
+    }
+
+    return () => {
+      window.removeEventListener("db-rows-updated", handler);
+      es?.close();
+    };
   }, [workspaceId, databaseId, reloadDatabase]);
 
   const updateRowProperty = React.useCallback(

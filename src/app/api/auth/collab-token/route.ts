@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
         id: user.id,
         name: user.name ?? user.email,
         email: user.email,
-        avatarUrl: user.image ?? null,
+        avatarUrl: user.avatarUrl ?? null,
         color: pickUserColor(user.id),
       },
     });

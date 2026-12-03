@@ -1,8 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { HocuspocusProvider } from "@hocuspocus/provider";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { ImagePlus, Redo2, Undo2 } from "lucide-react";
+import { ImagePlus, Redo2, Undo2, Wifi, WifiOff } from "lucide-react";
+import { IndexeddbPersistence } from "y-indexeddb";
+import * as Y from "yjs";
 import { BlockHandleOverlay } from "@/components/editor/block-handle-overlay";
 import { createEditorExtensions } from "@/components/editor/extensions";
 import type { WorkspaceSuggestionSource } from "@/components/editor/extensions/trigger-menus";
@@ -23,10 +26,124 @@ interface BlockEditorProps {
 
 const quickFindCache = new Map<string, { pages: QuickFindPage[]; members: QuickFindMember[] }>();
 
+interface CollabUserInfo {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+  color: string;
+}
+
+interface CollabBundle {
+  ydoc: Y.Doc;
+  provider: HocuspocusProvider;
+  indexeddb: IndexeddbPersistence;
+  user: CollabUserInfo;
+  readOnly: boolean;
+}
+
+interface PresenceUser {
+  clientId: number;
+  id: string;
+  name: string;
+  color: string;
+  isTyping: boolean;
+}
+
 export function BlockEditor({ workspaceId, pageId, initialContent }: BlockEditorProps) {
   const [saveStatus, setSaveStatus] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [collabBundle, setCollabBundle] = React.useState<CollabBundle | null>(null);
+  const [connectionStatus, setConnectionStatus] = React.useState<
+    "connecting" | "connected" | "disconnected"
+  >("connecting");
+  const [presenceUsers, setPresenceUsers] = React.useState<PresenceUser[]>([]);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const saveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    let activeBundle: CollabBundle | null = null;
+
+    void fetch(`/api/auth/collab-token?pageId=${encodeURIComponent(pageId)}`)
+      .then(async (res) => {
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          token: string;
+          readOnly: boolean;
+          wsUrl: string;
+          user: CollabUserInfo;
+        };
+        if (cancelled) return;
+
+        const ydoc = new Y.Doc();
+        const indexeddb = new IndexeddbPersistence(`notion-clone-page-${pageId}`, ydoc);
+        const provider = new HocuspocusProvider({
+          url: data.wsUrl,
+          name: pageId,
+          document: ydoc,
+          token: data.token,
+        });
+
+        provider.on(
+          "status",
+          ({ status }: { status: "connecting" | "connected" | "disconnected" }) => {
+            if (!cancelled) setConnectionStatus(status);
+          }
+        );
+
+        provider.on("synced", () => {
+          if (!cancelled) setSaveStatus("saved");
+        });
+
+        const updatePresence = () => {
+          if (cancelled || !provider.awareness) return;
+          const list: PresenceUser[] = [];
+          provider.awareness.getStates().forEach((state, clientId) => {
+            const u = state?.user as { id?: string; name?: string; color?: string } | undefined;
+            if (u?.name) {
+              list.push({
+                clientId,
+                id: u.id ?? String(clientId),
+                name: u.name,
+                color: u.color ?? "#2563eb",
+                isTyping: Boolean(state?.isTyping),
+              });
+            }
+          });
+          setPresenceUsers(list);
+        };
+
+        provider.awareness?.setLocalStateField("user", {
+          id: data.user.id,
+          name: data.user.name,
+          color: data.user.color,
+        });
+        provider.awareness?.on("change", updatePresence);
+        updatePresence();
+
+        activeBundle = {
+          ydoc,
+          provider,
+          indexeddb,
+          user: data.user,
+          readOnly: data.readOnly,
+        };
+        setCollabBundle(activeBundle);
+      })
+      .catch(() => {
+        if (!cancelled) setConnectionStatus("disconnected");
+      });
+
+    return () => {
+      cancelled = true;
+      if (activeBundle) {
+        activeBundle.provider.destroy();
+        void activeBundle.indexeddb.destroy();
+        activeBundle.ydoc.destroy();
+      }
+    };
+  }, [pageId]);
 
   const fetchQuickFind = React.useCallback(async () => {
     const res = await fetch(`/api/workspaces/${workspaceId}/quick-find`);
@@ -132,73 +249,102 @@ export function BlockEditor({ workspaceId, pageId, initialContent }: BlockEditor
         resolveBookmark,
         suggestionSource,
         enableTriggers: true,
+        ...(collabBundle
+          ? {
+              collaboration: {
+                document: collabBundle.ydoc,
+                provider: collabBundle.provider,
+                user: {
+                  name: collabBundle.user.name,
+                  color: collabBundle.user.color,
+                },
+              },
+            }
+          : {}),
       }),
-    [workspaceId, pageId, uploadImage, resolveBookmark, suggestionSource]
+    [workspaceId, pageId, uploadImage, resolveBookmark, suggestionSource, collabBundle]
   );
 
-  const editor = useEditor({
-    immediatelyRender: false,
-    extensions,
-    content: initialContent.doc,
-    editorProps: {
-      attributes: {
-        class: "tiptap focus:outline-none min-h-[320px] py-2",
-        "data-testid": "block-editor-content",
-      },
-      handlePaste: (view, event) => {
-        const clipboard = event.clipboardData;
-        if (!clipboard) return false;
+  const editor = useEditor(
+    {
+      immediatelyRender: false,
+      editable: collabBundle ? !collabBundle.readOnly : true,
+      extensions,
+      ...(collabBundle ? {} : { content: initialContent.doc }),
+      editorProps: {
+        attributes: {
+          class: "tiptap focus:outline-none min-h-[320px] py-2",
+          "data-testid": "block-editor-content",
+        },
+        handlePaste: (view, event) => {
+          const clipboard = event.clipboardData;
+          if (!clipboard) return false;
 
-        const files = Array.from(clipboard.files ?? []);
-        const imageFile = files.find((f) => f.type.startsWith("image/"));
-        if (imageFile) {
-          event.preventDefault();
-          void uploadImage(imageFile).then((url) => {
-            if (!url || !editor) return;
-            editor
-              .chain()
-              .focus()
-              .insertContent({
-                type: "imageBlock",
-                attrs: { src: url, alt: imageFile.name, caption: "", widthPercent: 100 },
-              })
-              .run();
-          });
-          return true;
-        }
-
-        const html = clipboard.getData("text/html");
-        const plain = clipboard.getData("text/plain");
-        if (!html && plain && isLikelyMarkdown(plain)) {
-          event.preventDefault();
-          const blocks = parseMarkdownToTipTapBlocks(plain);
-          const { state } = view;
-          const pos = state.selection.from;
-          if (editor) {
-            editor.chain().focus().insertContentAt(pos, blocks).run();
+          const files = Array.from(clipboard.files ?? []);
+          const imageFile = files.find((f) => f.type.startsWith("image/"));
+          if (imageFile) {
+            event.preventDefault();
+            void uploadImage(imageFile).then((url) => {
+              if (!url || !editor) return;
+              editor
+                .chain()
+                .focus()
+                .insertContent({
+                  type: "imageBlock",
+                  attrs: { src: url, alt: imageFile.name, caption: "", widthPercent: 100 },
+                })
+                .run();
+            });
+            return true;
           }
-          return true;
+
+          const html = clipboard.getData("text/html");
+          const plain = clipboard.getData("text/plain");
+          if (!html && plain && isLikelyMarkdown(plain)) {
+            event.preventDefault();
+            const blocks = parseMarkdownToTipTapBlocks(plain);
+            const { state } = view;
+            const pos = state.selection.from;
+            if (editor) {
+              editor.chain().focus().insertContentAt(pos, blocks).run();
+            }
+            return true;
+          }
+
+          return false;
+        },
+      },
+      onUpdate: ({ editor: currentEditor }) => {
+        if (collabBundle) {
+          collabBundle.provider.awareness?.setLocalStateField("isTyping", true);
+          if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+          typingTimerRef.current = setTimeout(() => {
+            collabBundle.provider.awareness?.setLocalStateField("isTyping", false);
+          }, 1200);
+          setSaveStatus("saved");
+          return;
         }
 
-        return false;
+        setSaveStatus("saving");
+        if (saveTimerRef.current) {
+          clearTimeout(saveTimerRef.current);
+        }
+        const snapshot = currentEditor.getJSON() as TipTapDocument;
+        saveTimerRef.current = setTimeout(() => {
+          void persistDocument(snapshot);
+        }, 800);
       },
     },
-    onUpdate: ({ editor: currentEditor }) => {
-      setSaveStatus("saving");
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-      }
-      const snapshot = currentEditor.getJSON() as TipTapDocument;
-      saveTimerRef.current = setTimeout(() => {
-        void persistDocument(snapshot);
-      }, 800);
-    },
-  });
+    [collabBundle]
+  );
 
   React.useEffect(() => {
     return () => {
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
+      }
+      if (typingTimerRef.current) {
+        clearTimeout(typingTimerRef.current);
       }
     };
   }, []);
@@ -255,11 +401,61 @@ export function BlockEditor({ workspaceId, pageId, initialContent }: BlockEditor
           </label>
         </div>
 
-        <span data-testid="editor-save-status">
-          {saveStatus === "saving" && "Saving..."}
-          {saveStatus === "saved" && "Saved"}
-          {saveStatus === "error" && "Save failed"}
-        </span>
+        <div className="flex items-center gap-3">
+          {/* Presence Avatars & Typing Indicator */}
+          {presenceUsers.length > 0 && (
+            <div className="flex items-center gap-1.5" data-testid="collab-presence-avatars">
+              <div className="flex -space-x-1.5">
+                {presenceUsers.slice(0, 5).map((u) => (
+                  <span
+                    key={u.clientId}
+                    title={u.name}
+                    style={{ backgroundColor: u.color }}
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-background text-[10px] font-semibold text-white"
+                  >
+                    {u.name.charAt(0).toUpperCase()}
+                  </span>
+                ))}
+              </div>
+              {(() => {
+                const typingOther = presenceUsers.find(
+                  (u) => u.isTyping && u.id !== collabBundle?.user.id
+                );
+                return typingOther ? (
+                  <span className="text-[11px] italic text-muted-foreground">
+                    {typingOther.name} is typing...
+                  </span>
+                ) : null;
+              })()}
+            </div>
+          )}
+
+          {/* Connection Status Indicator */}
+          <span
+            data-testid="collab-connection-status"
+            className="inline-flex items-center gap-1 text-[11px]"
+          >
+            {connectionStatus === "connected" ? (
+              <>
+                <Wifi className="h-3 w-3 text-emerald-500" />
+                <span>Connected</span>
+              </>
+            ) : connectionStatus === "disconnected" ? (
+              <>
+                <WifiOff className="h-3 w-3 text-amber-500" />
+                <span>Offline (saved locally)</span>
+              </>
+            ) : (
+              <span>Connecting...</span>
+            )}
+          </span>
+
+          <span data-testid="editor-save-status">
+            {saveStatus === "saving" && "Saving..."}
+            {saveStatus === "saved" && "Saved"}
+            {saveStatus === "error" && "Save failed"}
+          </span>
+        </div>
       </div>
 
       <div ref={containerRef} className="relative pl-10">

@@ -1,10 +1,13 @@
 import type { AnyExtension } from "@tiptap/core";
+import { Collaboration } from "@tiptap/extension-collaboration";
+import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { Highlight } from "@tiptap/extension-highlight";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { TaskList } from "@tiptap/extension-task-list";
 import { Color, TextStyle } from "@tiptap/extension-text-style";
 import StarterKit from "@tiptap/starter-kit";
+import type * as Y from "yjs";
 import { common, createLowlight } from "lowlight";
 import { BlockAttributes } from "@/components/editor/extensions/block-attributes";
 import {
@@ -37,6 +40,11 @@ export interface EditorExtensionOptions {
   resolveBookmark?: BookmarkOptions["resolveBookmark"];
   suggestionSource?: WorkspaceSuggestionSource;
   enableTriggers?: boolean;
+  collaboration?: {
+    document: Y.Doc;
+    provider: unknown;
+    user: { name: string; color: string };
+  };
 }
 
 export function createEditorExtensions(options: EditorExtensionOptions = {}): AnyExtension[] {
@@ -45,6 +53,7 @@ export function createEditorExtensions(options: EditorExtensionOptions = {}): An
   const extensions: AnyExtension[] = [
     StarterKit.configure({
       codeBlock: false,
+      ...(options.collaboration ? { undoRedo: false } : {}),
       heading: { levels: [1, 2, 3] },
       link: {
         openOnClick: false,
@@ -81,6 +90,18 @@ export function createEditorExtensions(options: EditorExtensionOptions = {}): An
       SlashMenuExtension,
       MentionMenuExtension.configure({ source: options.suggestionSource }),
       PageLinkMenuExtension.configure({ source: options.suggestionSource })
+    );
+  }
+
+  if (options.collaboration) {
+    extensions.push(
+      Collaboration.configure({
+        document: options.collaboration.document,
+      }),
+      CollaborationCaret.configure({
+        provider: options.collaboration.provider,
+        user: options.collaboration.user,
+      })
     );
   }
 

@@ -27,6 +27,7 @@ import {
   type RelatedPageSummary,
 } from "@/server/services/relations";
 import { indexPageForSearch } from "@/server/services/search";
+import { notifyDatabaseChanged } from "@/server/realtime/db-pubsub";
 
 export interface DbPropertyDTO {
   id: string;
@@ -765,6 +766,7 @@ export async function updateRowProperty(
   );
 
   await indexPageForSearch(rowId);
+  void notifyDatabaseChanged(workspaceId, databaseId);
 
   return { id: rowId, propertyId, value: coerced };
 }
