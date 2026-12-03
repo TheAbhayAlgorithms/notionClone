@@ -12,14 +12,14 @@ interface TrashPanelProps {
 }
 
 export function TrashPanel({ open, onClose }: TrashPanelProps) {
-  const { trash, trashLoaded, loadTrash, restorePage, deletePageForever } = useWorkspacePages();
+  const { trash, loadTrash, restorePage, deletePageForever } = useWorkspacePages();
   const [query, setQuery] = React.useState("");
 
   React.useEffect(() => {
-    if (open && !trashLoaded) {
+    if (open) {
       void loadTrash();
     }
-  }, [open, trashLoaded, loadTrash]);
+  }, [open, loadTrash]);
 
   if (!open) return null;
 
@@ -79,7 +79,14 @@ export function TrashPanel({ open, onClose }: TrashPanelProps) {
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="shrink-0">{item.icon ?? "📄"}</span>
-                  <span className="truncate text-sm">{item.title || "Untitled"}</span>
+                  <div className="min-w-0">
+                    <span className="block truncate text-sm">{item.title || "Untitled"}</span>
+                    {item.databaseTitle && (
+                      <span className="block truncate text-[11px] text-muted-foreground">
+                        Row in {item.databaseTitle}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Button

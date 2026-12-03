@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { UndoToast, type UndoToastItem } from "@/components/workspace/undo-toast";
 import { computeMovePosition, wouldCreateCycle } from "@/lib/page-tree";
 import type { PageTreeNode, TrashPageItem } from "@/server/services/pages";
 
@@ -37,6 +38,7 @@ interface WorkspacePagesContextValue {
   loadTrash: () => Promise<void>;
   restorePage: (pageId: string) => Promise<void>;
   deletePageForever: (pageId: string) => Promise<void>;
+  showUndoToast: (message: string, onUndo: () => Promise<void> | void) => void;
 }
 
 const WorkspacePagesContext = React.createContext<WorkspacePagesContextValue | null>(null);
@@ -124,6 +126,26 @@ export function WorkspacePagesProvider({
   const [recent, setRecent] = React.useState<PageTreeNode[]>(initialRecent);
   const [trash, setTrash] = React.useState<TrashPageItem[]>([]);
   const [trashLoaded, setTrashLoaded] = React.useState(false);
+  const [undoToast, setUndoToast] = React.useState<UndoToastItem | null>(null);
+
+  const showUndoToast = React.useCallback((message: string, onUndo: () => Promise<void> | void) => {
+    setUndoToast({
+      id: `${Date.now()}-${Math.random()}`,
+      message,
+      onUndo,
+    });
+  }, []);
+
+  React.useEffect(() => {
+    function onUndoEvent(e: Event) {
+      const custom = e as CustomEvent<{ message: string; onUndo: () => Promise<void> | void }>;
+      if (custom.detail?.message && custom.detail?.onUndo) {
+        showUndoToast(custom.detail.message, custom.detail.onUndo);
+      }
+    }
+    window.addEventListener("notion-undo-toast", onUndoEvent);
+    return () => window.removeEventListener("notion-undo-toast", onUndoEvent);
+  }, [showUndoToast]);
   const [error, setError] = React.useState<string | null>(null);
 
   const prevWorkspaceIdRef = React.useRef(workspaceId);
@@ -386,6 +408,9 @@ export function WorkspacePagesProvider({
       const prevMap = childrenByParent;
       const oldParentId = movingNode.parentId;
       const oldKey = parentKey(oldParentId);
+      const oldSiblings = childrenByParent[oldKey] ?? [];
+      const oldIndex = oldSiblings.findIndex((n) => n.id === pageId);
+      const prevAfterId = oldIndex > 0 ? (oldSiblings[oldIndex - 1]?.id ?? null) : null;
       const newKey = parentKey(newParentId);
 
       try {
@@ -462,13 +487,27 @@ export function WorkspacePagesProvider({
             position: data.page.position,
           }))
         );
+        showUndoToast(`Moved "${movingNode.title || "Untitled"}"`, async () => {
+          const undoRes = await fetch(`/api/workspaces/${workspaceId}/pages/${pageId}/move`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ newParentId: oldParentId, afterId: prevAfterId }),
+          });
+          if (undoRes.ok) {
+            await Promise.all([
+              fetchChildren(oldParentId),
+              newParentId !== oldParentId ? fetchChildren(newParentId) : Promise.resolve(),
+            ]);
+            router.refresh();
+          }
+        });
         router.refresh();
       } catch (err) {
         setChildrenByParent(prevMap);
         setError(err instanceof Error ? err.message : "Failed to move page");
       }
     },
-    [workspaceId, childrenByParent, router]
+    [workspaceId, childrenByParent, router, fetchChildren, showUndoToast]
   );
 
   const toggleFavorite = React.useCallback(
@@ -571,6 +610,21 @@ export function WorkspacePagesProvider({
         if (viewingArchived) {
           router.push(`/w/${workspaceId}`);
         }
+        showUndoToast(`Moved "${node?.title || "Untitled"}" to Trash`, async () => {
+          const undoRes = await fetch(`/api/workspaces/${workspaceId}/pages/${pageId}/restore`, {
+            method: "POST",
+          });
+          if (undoRes.ok) {
+            const restored = (await undoRes.json()) as { parentId: string | null };
+            await Promise.all([
+              fetchChildren(null),
+              restored.parentId ? fetchChildren(restored.parentId) : Promise.resolve(),
+              refreshRecent(),
+              loadTrash(),
+            ]);
+            router.refresh();
+          }
+        });
         router.refresh();
       } catch (err) {
         setChildrenByParent(prevMap);
@@ -579,7 +633,18 @@ export function WorkspacePagesProvider({
         setError(err instanceof Error ? err.message : "Failed to move page to trash");
       }
     },
-    [workspaceId, childrenByParent, favorites, recent, pathname, router, loadTrash]
+    [
+      workspaceId,
+      childrenByParent,
+      favorites,
+      recent,
+      pathname,
+      router,
+      loadTrash,
+      fetchChildren,
+      refreshRecent,
+      showUndoToast,
+    ]
   );
 
   const restorePage = React.useCallback(
@@ -658,6 +723,7 @@ export function WorkspacePagesProvider({
       loadTrash,
       restorePage,
       deletePageForever,
+      showUndoToast,
     }),
     [
       workspaceId,
@@ -681,8 +747,14 @@ export function WorkspacePagesProvider({
       loadTrash,
       restorePage,
       deletePageForever,
+      showUndoToast,
     ]
   );
 
-  return <WorkspacePagesContext.Provider value={value}>{children}</WorkspacePagesContext.Provider>;
+  return (
+    <WorkspacePagesContext.Provider value={value}>
+      {children}
+      <UndoToast toast={undoToast} onDismiss={() => setUndoToast(null)} />
+    </WorkspacePagesContext.Provider>
+  );
 }

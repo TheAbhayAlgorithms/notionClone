@@ -461,7 +461,25 @@ export function useRowQuery(
         `/api/workspaces/${workspaceId}/databases/${databaseId}/rows/${rowId}`,
         { method: "DELETE" }
       );
-      if (res.ok) await reloadDatabase();
+      if (res.ok) {
+        await reloadDatabase();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("notion-undo-toast", {
+              detail: {
+                message: "Moved row to Trash",
+                onUndo: async () => {
+                  const restoreRes = await fetch(
+                    `/api/workspaces/${workspaceId}/pages/${rowId}/restore`,
+                    { method: "POST" }
+                  );
+                  if (restoreRes.ok) await reloadDatabase();
+                },
+              },
+            })
+          );
+        }
+      }
     },
     [workspaceId, databaseId, reloadDatabase]
   );

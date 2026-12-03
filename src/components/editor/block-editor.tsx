@@ -23,6 +23,7 @@ interface BlockEditorProps {
   pageId: string;
   initialContent: VersionedPageDocument;
   onRequestComment?: (quotedText: string) => void;
+  restoredContent?: { key: number; doc: TipTapDocument } | null;
 }
 
 const quickFindCache = new Map<string, { pages: QuickFindPage[]; members: QuickFindMember[] }>();
@@ -56,6 +57,7 @@ export function BlockEditor({
   pageId,
   initialContent,
   onRequestComment,
+  restoredContent,
 }: BlockEditorProps) {
   const [saveStatus, setSaveStatus] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
   const [collabBundle, setCollabBundle] = React.useState<CollabBundle | null>(null);
@@ -354,6 +356,11 @@ export function BlockEditor({
       }
     };
   }, []);
+
+  React.useEffect(() => {
+    if (!editor || !restoredContent) return;
+    editor.commands.setContent(restoredContent.doc);
+  }, [editor, restoredContent]);
 
   async function handleToolbarImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];

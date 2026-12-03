@@ -11,6 +11,7 @@ import {
 } from "@/lib/page-tree";
 import { BadRequestError, NotFoundError } from "@/server/errors";
 import { requireMember } from "@/server/permissions";
+import { notifyDatabaseChanged } from "@/server/realtime/db-pubsub";
 import { isAllowedAvatarMime, uploadPageCoverToS3 } from "@/server/s3";
 import { indexPageForSearch } from "@/server/services/search";
 
@@ -49,6 +50,8 @@ export interface TrashPageItem {
   title: string;
   icon: string | null;
   parentId: string | null;
+  databaseId: string | null;
+  databaseTitle: string | null;
   archivedAt: string | null;
 }
 
@@ -198,7 +201,6 @@ export async function listTrash(workspaceId: string): Promise<TrashPageItem[]> {
   const pages = await db.page.findMany({
     where: {
       workspaceId,
-      databaseId: null,
       isArchived: true,
     },
     select: {
@@ -206,6 +208,10 @@ export async function listTrash(workspaceId: string): Promise<TrashPageItem[]> {
       title: true,
       icon: true,
       parentId: true,
+      databaseId: true,
+      database: {
+        select: { title: true },
+      },
       archivedAt: true,
     },
     orderBy: { archivedAt: "desc" },
@@ -216,6 +222,8 @@ export async function listTrash(workspaceId: string): Promise<TrashPageItem[]> {
     title: p.title,
     icon: p.icon,
     parentId: p.parentId,
+    databaseId: p.databaseId,
+    databaseTitle: p.database?.title ?? null,
     archivedAt: p.archivedAt ? p.archivedAt.toISOString() : null,
   }));
 }
@@ -457,15 +465,36 @@ export async function archivePage(
 export async function restorePage(
   workspaceId: string,
   pageId: string
-): Promise<{ restoredIds: string[]; parentId: string | null }> {
+): Promise<{ restoredIds: string[]; parentId: string | null; databaseId: string | null }> {
   await requireMember(workspaceId, MembershipRole.member);
 
   const page = await db.page.findFirst({
     where: { id: pageId, workspaceId, isArchived: true },
-    select: { id: true, parentId: true, position: true },
+    select: { id: true, parentId: true, databaseId: true, position: true },
   });
   if (!page) {
     throw new NotFoundError("Archived page not found");
+  }
+
+  if (page.databaseId) {
+    const parentDb = await db.page.findFirst({
+      where: { id: page.databaseId, workspaceId, isArchived: false },
+      select: { id: true },
+    });
+    if (!parentDb) {
+      throw new BadRequestError("Restore the parent database before restoring this row");
+    }
+
+    await db.page.update({
+      where: { id: pageId },
+      data: {
+        isArchived: false,
+        archivedAt: null,
+      },
+    });
+    void notifyDatabaseChanged(workspaceId, page.databaseId);
+
+    return { restoredIds: [pageId], parentId: page.parentId, databaseId: page.databaseId };
   }
 
   let targetParentId = page.parentId;
@@ -515,7 +544,7 @@ export async function restorePage(
     }
   });
 
-  return { restoredIds: idsToRestore, parentId: targetParentId };
+  return { restoredIds: idsToRestore, parentId: targetParentId, databaseId: null };
 }
 
 export async function deletePageForever(workspaceId: string, pageId: string): Promise<void> {

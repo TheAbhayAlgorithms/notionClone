@@ -7,6 +7,7 @@ import {
   deriveBlocksAndSearchFromYDoc,
   loadOrMigratePageYDoc,
 } from "@/server/realtime/ydoc-blocks";
+import { maybeCreateActiveEditingSnapshot } from "@/server/services/versions";
 
 export function createHocuspocusServer(port = Number(process.env.REALTIME_PORT ?? 1234)) {
   return new Server({
@@ -54,6 +55,11 @@ export function createHocuspocusServer(port = Number(process.env.REALTIME_PORT ?
         void deriveBlocksAndSearchFromYDoc(data.documentName, data.document).catch((err) => {
           console.error("[realtime] Failed to derive blocks/search:", err);
         });
+        void maybeCreateActiveEditingSnapshot(data.documentName, null, data.document).catch(
+          (err) => {
+            console.error("[realtime] Failed to create active-editing version snapshot:", err);
+          }
+        );
       });
     },
   });

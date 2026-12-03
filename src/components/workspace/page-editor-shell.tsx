@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ChevronRight,
   Copy,
+  History,
   ImageIcon,
   LayoutTemplate,
   Share2,
@@ -18,10 +19,11 @@ import {
 import { BlockEditor } from "@/components/editor/block-editor";
 import { RowPropertiesPanel } from "@/components/database/row-properties-panel";
 import { CommentsPanel } from "@/components/workspace/comments-panel";
+import { HistoryPanel } from "@/components/workspace/history-panel";
 import { ShareDialog } from "@/components/workspace/share-dialog";
 import { Button } from "@/components/ui/button";
 import { useWorkspacePages } from "@/components/workspace/workspace-pages-context";
-import type { VersionedPageDocument } from "@/lib/editor-schema";
+import type { TipTapDocument, VersionedPageDocument } from "@/lib/editor-schema";
 import { cn } from "@/lib/utils";
 import type { BacklinkItem } from "@/server/services/blocks";
 import type { DatabaseDetailDTO } from "@/server/services/databases";
@@ -52,6 +54,11 @@ export function PageEditorShell({
     useWorkspacePages();
   const [templateSaved, setTemplateSaved] = React.useState(false);
   const [shareOpen, setShareOpen] = React.useState(false);
+  const [historyOpen, setHistoryOpen] = React.useState(false);
+  const [restoredContent, setRestoredContent] = React.useState<{
+    key: number;
+    doc: TipTapDocument;
+  } | null>(null);
   const [quotedCommentText, setQuotedCommentText] = React.useState<string | null>(null);
 
   async function handleSaveAsTemplate() {
@@ -204,6 +211,16 @@ export function PageEditorShell({
               {saveState === "saving" ? "Saving..." : "Saved"}
             </span>
           )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setHistoryOpen(true)}
+            data-testid="page-history-button"
+          >
+            <History className="h-4 w-4 text-muted-foreground" />
+            History
+          </Button>
           <Button
             type="button"
             variant="ghost"
@@ -430,6 +447,7 @@ export function PageEditorShell({
         pageId={initialPage.id}
         initialContent={initialContent}
         onRequestComment={(quoted) => setQuotedCommentText(quoted)}
+        restoredContent={restoredContent}
       />
 
       <CommentsPanel
@@ -437,6 +455,17 @@ export function PageEditorShell({
         pageId={initialPage.id}
         initialQuotedText={quotedCommentText}
         onClearQuotedText={() => setQuotedCommentText(null)}
+      />
+
+      <HistoryPanel
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        workspaceId={workspaceId}
+        pageId={initialPage.id}
+        onRestored={(doc) => {
+          setRestoredContent({ key: Date.now(), doc });
+          router.refresh();
+        }}
       />
 
       <ShareDialog
