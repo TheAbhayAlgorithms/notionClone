@@ -1,11 +1,10 @@
 import crypto from "node:crypto";
 import { MembershipRole, PageKind, PagePermissionLevel, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { type VersionedPageDocument } from "@/lib/editor-schema";
+import { buildDocumentFromStoredBlocks, type VersionedPageDocument } from "@/lib/editor-schema";
 import { computeAppendPosition } from "@/lib/page-tree";
 import { BadRequestError, NotFoundError } from "@/server/errors";
 import { invalidatePagePermissionCache, requireMember, requirePageCan } from "@/server/permissions";
-import { buildDocumentFromStoredBlocks } from "@/server/services/blocks";
 
 export interface PagePermissionEntryDTO {
   userId: string;

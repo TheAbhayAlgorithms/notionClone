@@ -8,6 +8,7 @@ import {
   Copy,
   ImageIcon,
   LayoutTemplate,
+  Share2,
   Smile,
   Star,
   Trash2,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { BlockEditor } from "@/components/editor/block-editor";
 import { RowPropertiesPanel } from "@/components/database/row-properties-panel";
+import { ShareDialog } from "@/components/workspace/share-dialog";
 import { Button } from "@/components/ui/button";
 import { useWorkspacePages } from "@/components/workspace/workspace-pages-context";
 import type { VersionedPageDocument } from "@/lib/editor-schema";
@@ -48,6 +50,7 @@ export function PageEditorShell({
   const { workspaceId, updatePageLocal, savePageMeta, toggleFavorite, archivePage } =
     useWorkspacePages();
   const [templateSaved, setTemplateSaved] = React.useState(false);
+  const [shareOpen, setShareOpen] = React.useState(false);
 
   async function handleSaveAsTemplate() {
     const res = await fetch(`/api/workspaces/${workspaceId}/templates`, {
@@ -199,6 +202,16 @@ export function PageEditorShell({
               {saveState === "saving" ? "Saving..." : "Saved"}
             </span>
           )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setShareOpen(true)}
+            data-testid="page-share-button"
+          >
+            <Share2 className="h-4 w-4 text-muted-foreground" />
+            Share
+          </Button>
           <Button
             type="button"
             variant="ghost"
@@ -414,6 +427,13 @@ export function PageEditorShell({
         workspaceId={workspaceId}
         pageId={initialPage.id}
         initialContent={initialContent}
+      />
+
+      <ShareDialog
+        workspaceId={workspaceId}
+        pageId={initialPage.id}
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
       />
 
       {initialBacklinks.length > 0 && (

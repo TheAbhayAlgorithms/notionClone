@@ -92,10 +92,10 @@ test("database filters, sorts, search, and aggregates execute on server and pers
 
   // 7. Reload page and verify persisted filter, sort, and aggregate
   await page.reload();
-  await expect(page.getByTestId("view-total-count")).toHaveText("2 rows");
-  await expect(page.getByTestId("aggregate-value-Points")).toHaveText("50");
+  await expect(page.getByTestId("app-main").getByTestId("view-total-count")).toHaveText("2 rows");
+  await expect(page.getByTestId("app-main").getByTestId("aggregate-value-Points")).toHaveText("50");
 
   // 8. In-view search for "Gamma" -> 1 row
-  await page.getByTestId("view-search-input").fill("Gamma");
-  await expect(page.getByTestId("view-total-count")).toHaveText("1 rows");
+  await page.getByTestId("app-main").getByTestId("view-search-input").fill("Gamma");
+  await expect(page.getByTestId("app-main").getByTestId("view-total-count")).toHaveText("1 rows");
 });
