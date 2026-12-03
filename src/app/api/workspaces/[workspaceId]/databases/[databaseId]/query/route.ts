@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { filterGroupSchema, sortRuleSchema } from "@/lib/database-filters";
 import { handleApiError } from "@/server/errors";
+import { requirePageCan } from "@/server/permissions";
 import { queryDatabaseRows } from "@/server/services/database-query";
 import { uuidParamSchema } from "@/server/validation/auth-workspaces";
 
@@ -20,6 +21,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     const { workspaceId, databaseId } = await context.params;
     const wsId = uuidParamSchema.parse(workspaceId);
     const dbId = uuidParamSchema.parse(databaseId);
+    await requirePageCan(dbId, "view");
     const body = queryDatabaseBodySchema.parse(await req.json());
     const result = await queryDatabaseRows(wsId, dbId, body);
     return NextResponse.json(result);

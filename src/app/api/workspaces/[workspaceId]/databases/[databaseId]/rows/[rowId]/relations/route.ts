@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiError } from "@/server/errors";
+import { requirePageCan } from "@/server/permissions";
 import { setRowRelations } from "@/server/services/relations";
 import { uuidParamSchema } from "@/server/validation/auth-workspaces";
 
@@ -19,6 +20,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     const wsId = uuidParamSchema.parse(workspaceId);
     const dbId = uuidParamSchema.parse(databaseId);
     const rId = uuidParamSchema.parse(rowId);
+    await requirePageCan(dbId, "edit");
     const body = setRelationsSchema.parse(await req.json());
     const result = await setRowRelations(wsId, dbId, rId, body.propertyId, body.targetPageIds);
     return NextResponse.json(result);

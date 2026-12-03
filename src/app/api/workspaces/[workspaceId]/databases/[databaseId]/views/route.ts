@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/server/errors";
+import { requirePageCan } from "@/server/permissions";
 import { createView } from "@/server/services/views";
 import { uuidParamSchema } from "@/server/validation/auth-workspaces";
 import { createViewSchema } from "@/server/validation/views";
@@ -11,6 +12,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     const { workspaceId, databaseId } = await context.params;
     const wsId = uuidParamSchema.parse(workspaceId);
     const dbId = uuidParamSchema.parse(databaseId);
+    await requirePageCan(dbId, "edit");
     const body: unknown = await req.json();
     const parsed = createViewSchema.parse(body);
     const view = await createView(wsId, dbId, parsed);

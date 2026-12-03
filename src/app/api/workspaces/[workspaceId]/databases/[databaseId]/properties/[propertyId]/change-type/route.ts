@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/server/errors";
+import { requirePageCan } from "@/server/permissions";
 import { changePropertyType } from "@/server/services/databases";
 import { uuidParamSchema } from "@/server/validation/auth-workspaces";
 import { changePropertyTypeSchema } from "@/server/validation/databases";
@@ -14,6 +15,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     const wsId = uuidParamSchema.parse(workspaceId);
     const dbId = uuidParamSchema.parse(databaseId);
     const propId = uuidParamSchema.parse(propertyId);
+    await requirePageCan(dbId, "edit");
     const body: unknown = await req.json();
     const parsed = changePropertyTypeSchema.parse(body);
     const result = await changePropertyType(wsId, dbId, propId, parsed);
