@@ -11,6 +11,7 @@ import {
   type PropertyValue,
   type SelectOption,
 } from "@/lib/database-properties";
+import type { DbViewConfig, DbViewDTO, DbViewType } from "@/lib/database-views";
 import {
   compareFractionalPositions,
   computeAppendPosition,
@@ -33,6 +34,7 @@ export interface DbRowDTO {
   databaseId: string;
   title: string;
   icon: string | null;
+  coverUrl: string | null;
   position: string;
   properties: Record<string, PropertyValue>;
   createdBy: string | null;
@@ -53,6 +55,7 @@ export interface DatabaseDetailDTO {
   title: string;
   icon: string | null;
   properties: DbPropertyDTO[];
+  views: DbViewDTO[];
   rows: DbRowDTO[];
   members: DbMemberDTO[];
 }
@@ -115,6 +118,16 @@ export async function createDatabase(
       },
     });
 
+    await tx.dbView.create({
+      data: {
+        databaseId: page.id,
+        name: "Table",
+        type: "table",
+        config: {},
+        position: computeAppendPosition([]),
+      },
+    });
+
     return page;
   });
 
@@ -135,8 +148,12 @@ export async function getDatabase(
     throw new NotFoundError("Database not found");
   }
 
-  const [rawProps, rawRows, memberships] = await Promise.all([
+  const [rawProps, rawViewsInitial, rawRows, memberships] = await Promise.all([
     db.dbProperty.findMany({
+      where: { databaseId },
+      select: { id: true, databaseId: true, name: true, type: true, config: true, position: true },
+    }),
+    db.dbView.findMany({
       where: { databaseId },
       select: { id: true, databaseId: true, name: true, type: true, config: true, position: true },
     }),
@@ -147,6 +164,7 @@ export async function getDatabase(
         databaseId: true,
         title: true,
         icon: true,
+        coverUrl: true,
         position: true,
         properties: true,
         createdBy: true,
@@ -163,6 +181,32 @@ export async function getDatabase(
       },
     }),
   ]);
+
+  let rawViews = rawViewsInitial;
+  if (rawViews.length === 0) {
+    const defaultView = await db.dbView.create({
+      data: {
+        databaseId,
+        name: "Table",
+        type: "table",
+        config: {},
+        position: computeAppendPosition([]),
+      },
+      select: { id: true, databaseId: true, name: true, type: true, config: true, position: true },
+    });
+    rawViews = [defaultView];
+  }
+
+  const views: DbViewDTO[] = rawViews
+    .sort((a, b) => compareFractionalPositions(a.position, b.position))
+    .map((v) => ({
+      id: v.id,
+      databaseId: v.databaseId,
+      name: v.name,
+      type: v.type as DbViewType,
+      config: v.config && typeof v.config === "object" ? (v.config as DbViewConfig) : {},
+      position: v.position,
+    }));
 
   const properties: DbPropertyDTO[] = rawProps
     .sort((a, b) => compareFractionalPositions(a.position, b.position))
@@ -203,6 +247,7 @@ export async function getDatabase(
         databaseId: r.databaseId ?? databaseId,
         title: r.title,
         icon: r.icon,
+        coverUrl: r.coverUrl,
         position: r.position,
         properties: hydrated,
         createdBy: r.createdBy,
@@ -217,6 +262,7 @@ export async function getDatabase(
     title: database.title,
     icon: database.icon,
     properties,
+    views,
     rows,
     members: memberships.map((m) => ({
       userId: m.user.id,
