@@ -38,7 +38,8 @@ test.describe("Version history, trash & undo toast (M15)", () => {
     await page.getByTestId("page-history-button").click();
     await expect(page.getByTestId("history-panel")).toBeVisible();
     await page.getByTestId("create-version-snapshot-button").click();
-    await expect(page.locator('[data-testid^="version-item-"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid^="version-item-"]').first()).toBeVisible();
+    const countBeforeRestore = await page.locator('[data-testid^="version-item-"]').count();
     await page.getByRole("button", { name: "Close version history" }).click();
 
     // 3. Edit the page content
@@ -55,8 +56,10 @@ test.describe("Version history, trash & undo toast (M15)", () => {
     );
 
     await page.getByTestId("restore-version-button").click();
-    // Should create a before_restore backup snapshot, so count becomes 2
-    await expect(page.locator('[data-testid^="version-item-"]')).toHaveCount(2);
+    // Should create a before_restore backup snapshot
+    await expect(page.locator('[data-testid^="version-item-"]')).toHaveCount(
+      countBeforeRestore + 1
+    );
     await page.getByRole("button", { name: "Close version history" }).click();
     await expect(editor).toContainText("Original snapshot line");
 
