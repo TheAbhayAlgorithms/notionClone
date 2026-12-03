@@ -20,14 +20,26 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
-  webServer: {
-    command: `pnpm exec next dev -p ${E2E_PORT}`,
-    url: BASE_URL,
-    reuseExistingServer: false,
-    timeout: 120 * 1000,
-    env: {
-      AUTH_URL: BASE_URL,
-      NEXT_PUBLIC_APP_URL: BASE_URL,
+  webServer: [
+    {
+      command: `pnpm exec next dev -p ${E2E_PORT}`,
+      url: BASE_URL,
+      reuseExistingServer: false,
+      timeout: 120 * 1000,
+      env: {
+        AUTH_URL: BASE_URL,
+        NEXT_PUBLIC_APP_URL: BASE_URL,
+        NEXT_PUBLIC_REALTIME_URL: "ws://localhost:1234",
+      },
     },
-  },
+    {
+      command: "pnpm realtime",
+      port: 1234,
+      reuseExistingServer: false,
+      timeout: 60 * 1000,
+      env: {
+        REALTIME_PORT: "1234",
+      },
+    },
+  ],
 });

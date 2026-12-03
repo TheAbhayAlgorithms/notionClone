@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "realtime": "tsx src/server/realtime/hocuspocus-server.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
