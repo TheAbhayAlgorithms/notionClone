@@ -18,6 +18,7 @@ import {
 import {
   ChevronDown,
   ChevronRight,
+  Database,
   FileText,
   MoreHorizontal,
   Pencil,
@@ -323,6 +324,7 @@ export function SidebarPageTree() {
     error,
     clearError,
     createPage,
+    createDatabase,
     movePage,
   } = useWorkspacePages();
 
@@ -466,15 +468,28 @@ export function SidebarPageTree() {
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Pages
           </span>
-          <button
-            type="button"
-            aria-label="New page"
-            data-testid="create-root-page"
-            onClick={() => void createPage(null)}
-            className="flex h-5 w-5 items-center justify-center rounded hover:bg-accent cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5 text-muted-foreground" />
-          </button>
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              aria-label="New database"
+              title="New database"
+              data-testid="create-root-database"
+              onClick={() => void createDatabase(null)}
+              className="flex h-5 w-5 items-center justify-center rounded hover:bg-accent cursor-pointer"
+            >
+              <Database className="h-3.5 w-3.5 text-muted-foreground" />
+            </button>
+            <button
+              type="button"
+              aria-label="New page"
+              title="New page"
+              data-testid="create-root-page"
+              onClick={() => void createPage(null)}
+              className="flex h-5 w-5 items-center justify-center rounded hover:bg-accent cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5 text-muted-foreground" />
+            </button>
+          </div>
         </div>
 
         <DndContext

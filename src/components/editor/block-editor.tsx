@@ -127,12 +127,13 @@ export function BlockEditor({ workspaceId, pageId, initialContent }: BlockEditor
     () =>
       createEditorExtensions({
         workspaceId,
+        pageId,
         uploadImage,
         resolveBookmark,
         suggestionSource,
         enableTriggers: true,
       }),
-    [workspaceId, uploadImage, resolveBookmark, suggestionSource]
+    [workspaceId, pageId, uploadImage, resolveBookmark, suggestionSource]
   );
 
   const editor = useEditor({

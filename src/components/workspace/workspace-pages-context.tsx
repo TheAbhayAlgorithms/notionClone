@@ -25,6 +25,7 @@ interface WorkspacePagesContextValue {
   toggleExpand: (pageId: string) => Promise<void>;
   expandParent: (pageId: string) => Promise<void>;
   createPage: (parentId: string | null) => Promise<PageTreeNode | null>;
+  createDatabase: (parentId: string | null) => Promise<PageTreeNode | null>;
   updatePageLocal: (pageId: string, patch: Partial<Pick<PageTreeNode, "title" | "icon">>) => void;
   savePageMeta: (
     pageId: string,
@@ -270,6 +271,49 @@ export function WorkspacePagesProvider({
       }
     },
     [workspaceId, childrenByParent, refreshRecent, router]
+  );
+
+  const createDatabase = React.useCallback(
+    async (parentId: string | null): Promise<PageTreeNode | null> => {
+      setError(null);
+      try {
+        const res = await fetch(`/api/workspaces/${workspaceId}/databases`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ parentId, title: "Untitled Database" }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          database?: { id: string; title: string; icon: string | null };
+          error?: string;
+        };
+        if (!res.ok || !data.database) {
+          throw new Error(data.error ?? "Failed to create database");
+        }
+        const node: PageTreeNode = {
+          id: data.database.id,
+          workspaceId,
+          parentId,
+          title: data.database.title,
+          icon: data.database.icon,
+          position: "zzzz",
+          hasChildren: false,
+          isFavorite: false,
+          updatedAt: new Date().toISOString(),
+        };
+        const key = parentKey(parentId);
+        setChildrenByParent((prev) => ({
+          ...prev,
+          [key]: [...(prev[key] ?? []), node],
+        }));
+        void refreshRecent();
+        router.push(`/w/${workspaceId}/${node.id}`);
+        return node;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to create database");
+        return null;
+      }
+    },
+    [workspaceId, refreshRecent, router]
   );
 
   const updatePageLocal = React.useCallback(
@@ -605,6 +649,7 @@ export function WorkspacePagesProvider({
       toggleExpand,
       expandParent,
       createPage,
+      createDatabase,
       updatePageLocal,
       savePageMeta,
       movePage,
@@ -627,6 +672,7 @@ export function WorkspacePagesProvider({
       toggleExpand,
       expandParent,
       createPage,
+      createDatabase,
       updatePageLocal,
       savePageMeta,
       movePage,

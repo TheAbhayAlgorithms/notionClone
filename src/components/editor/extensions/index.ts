@@ -18,6 +18,7 @@ import {
   type BookmarkOptions,
   type ImageBlockOptions,
 } from "@/components/editor/extensions/custom-nodes";
+import { DatabaseEmbedNode } from "@/components/editor/extensions/database-embed-node";
 import { MentionNode, PageLinkNode } from "@/components/editor/extensions/mention-link-nodes";
 import { CustomTaskItem } from "@/components/editor/extensions/todo-shortcut";
 import {
@@ -31,6 +32,7 @@ const lowlight = createLowlight(common);
 
 export interface EditorExtensionOptions {
   workspaceId?: string;
+  pageId?: string;
   uploadImage?: ImageBlockOptions["uploadImage"];
   resolveBookmark?: BookmarkOptions["resolveBookmark"];
   suggestionSource?: WorkspaceSuggestionSource;
@@ -39,6 +41,7 @@ export interface EditorExtensionOptions {
 
 export function createEditorExtensions(options: EditorExtensionOptions = {}): AnyExtension[] {
   const workspaceId = options.workspaceId ?? "";
+  const pageId = options.pageId ?? "";
   const extensions: AnyExtension[] = [
     StarterKit.configure({
       codeBlock: false,
@@ -68,6 +71,7 @@ export function createEditorExtensions(options: EditorExtensionOptions = {}): An
     BookmarkNode.configure({ resolveBookmark: options.resolveBookmark }),
     ColumnsNode,
     ColumnNode,
+    DatabaseEmbedNode.configure({ workspaceId, pageId }),
     MentionNode.configure({ workspaceId }),
     PageLinkNode.configure({ workspaceId }),
   ];

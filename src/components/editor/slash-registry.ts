@@ -187,10 +187,28 @@ export const SLASH_COMMAND_REGISTRY: readonly SlashCommandItem[] = [
     },
   },
   {
+    id: "inlineDatabase",
+    title: "Table (Inline database)",
+    description: "Create an inline database inside this page",
+    aliases: ["table", "database", "db", "inline"],
+    icon: "🗃️",
+    group: "Advanced",
+    run: (editor) => {
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: "databaseEmbed",
+          attrs: { databaseId: "" },
+        })
+        .run();
+    },
+  },
+  {
     id: "table",
-    title: "Table",
-    description: "Simple 3x3 table",
-    aliases: ["grid", "rows", "columns"],
+    title: "Simple table",
+    description: "Simple 3x3 prose table",
+    aliases: ["grid", "rows", "columns", "simpletable"],
     icon: "⊞",
     group: "Advanced",
     run: (editor) => {

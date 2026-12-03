@@ -4,11 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import { ChevronRight, ImageIcon, Smile, Star, Trash2, Upload, X } from "lucide-react";
 import { BlockEditor } from "@/components/editor/block-editor";
+import { RowPropertiesPanel } from "@/components/database/row-properties-panel";
 import { Button } from "@/components/ui/button";
 import { useWorkspacePages } from "@/components/workspace/workspace-pages-context";
 import type { VersionedPageDocument } from "@/lib/editor-schema";
 import { cn } from "@/lib/utils";
 import type { BacklinkItem } from "@/server/services/blocks";
+import type { DatabaseDetailDTO } from "@/server/services/databases";
 import type { PageDetail } from "@/server/services/pages";
 
 const EMOJI_OPTIONS = ["📄", "📝", "🚀", "📚", "💡", "🎯", "🧠", "✅", "🔥", "🌿", "⚡", "🎨"];
@@ -24,10 +26,12 @@ export function PageEditorShell({
   initialPage,
   initialContent,
   initialBacklinks = [],
+  parentDatabase = null,
 }: {
   initialPage: PageDetail;
   initialContent: VersionedPageDocument;
   initialBacklinks?: BacklinkItem[];
+  parentDatabase?: DatabaseDetailDTO | null;
 }) {
   const { workspaceId, updatePageLocal, savePageMeta, toggleFavorite, archivePage } =
     useWorkspacePages();
@@ -332,6 +336,15 @@ export function PageEditorShell({
           className="w-full bg-transparent text-4xl font-bold tracking-tight placeholder:text-muted-foreground/50 focus:outline-none"
         />
       </div>
+
+      {/* Database Row Properties Panel */}
+      {parentDatabase && (
+        <RowPropertiesPanel
+          workspaceId={workspaceId}
+          rowId={initialPage.id}
+          initialDatabase={parentDatabase}
+        />
+      )}
 
       {/* TipTap Block Editor */}
       <BlockEditor
