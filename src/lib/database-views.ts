@@ -1,4 +1,12 @@
 import { z } from "zod";
+import {
+  aggregateFnSchema,
+  filterGroupSchema,
+  sortRuleSchema,
+  type AggregateFn,
+  type FilterGroup,
+  type SortRule,
+} from "@/lib/database-filters";
 import { SELECT_COLORS } from "@/lib/database-properties";
 import type { DbMemberDTO, DbPropertyDTO, DbRowDTO } from "@/server/services/databases";
 
@@ -13,7 +21,8 @@ export type TimelineZoom = "day" | "week" | "month";
 export interface DbViewConfig {
   visiblePropertyIds?: string[];
   columnWidths?: Record<string, number>;
-  groupByPropertyId?: string;
+  groupByPropertyId?: string | null;
+  subGroupByPropertyId?: string | null;
   collapsedGroups?: string[];
   datePropertyId?: string;
   calendarLayout?: CalendarLayout;
@@ -22,12 +31,17 @@ export interface DbViewConfig {
   timelineStartPropertyId?: string;
   timelineEndPropertyId?: string;
   timelineZoom?: TimelineZoom;
+  filters?: FilterGroup;
+  sorts?: SortRule[];
+  search?: string;
+  aggregates?: Record<string, AggregateFn>;
 }
 
 export const dbViewConfigSchema: z.ZodType<DbViewConfig> = z.object({
   visiblePropertyIds: z.array(z.string().uuid()).optional(),
   columnWidths: z.record(z.string(), z.number().min(60).max(800)).optional(),
-  groupByPropertyId: z.string().uuid().optional(),
+  groupByPropertyId: z.string().uuid().nullable().optional(),
+  subGroupByPropertyId: z.string().uuid().nullable().optional(),
   collapsedGroups: z.array(z.string()).optional(),
   datePropertyId: z.string().uuid().optional(),
   calendarLayout: z.enum(["month", "week"]).optional(),
@@ -36,6 +50,10 @@ export const dbViewConfigSchema: z.ZodType<DbViewConfig> = z.object({
   timelineStartPropertyId: z.string().uuid().optional(),
   timelineEndPropertyId: z.string().uuid().optional(),
   timelineZoom: z.enum(["day", "week", "month"]).optional(),
+  filters: filterGroupSchema.optional(),
+  sorts: z.array(sortRuleSchema).max(10).optional(),
+  search: z.string().max(200).optional(),
+  aggregates: z.record(z.string().uuid(), aggregateFnSchema).optional(),
 });
 
 export interface DbViewDTO {
