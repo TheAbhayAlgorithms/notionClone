@@ -181,6 +181,7 @@ model Page {
   files         File[]
 
   @@index([workspaceId, parentId, position])
+  @@index([workspaceId, databaseId, isArchived, position, id])
   @@index([databaseId])
   @@index([searchTsv], type: Gin)
   @@index([properties], type: Gin)
