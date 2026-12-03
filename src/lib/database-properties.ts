@@ -13,6 +13,9 @@ export const PROPERTY_TYPES = [
   "phone",
   "person",
   "files",
+  "relation",
+  "rollup",
+  "formula",
   "created_time",
   "last_edited_time",
   "created_by",
@@ -21,10 +24,29 @@ export const PROPERTY_TYPES = [
 export type PropertyType = (typeof PROPERTY_TYPES)[number];
 
 export const READ_ONLY_PROPERTY_TYPES = new Set<PropertyType>([
+  "rollup",
+  "formula",
   "created_time",
   "last_edited_time",
   "created_by",
 ]);
+
+export const ROLLUP_FUNCTIONS = [
+  "count",
+  "count_values",
+  "unique",
+  "sum",
+  "average",
+  "min",
+  "max",
+  "median",
+  "percent_checked",
+  "earliest_date",
+  "latest_date",
+  "show_original",
+] as const;
+
+export type RollupFunction = (typeof ROLLUP_FUNCTIONS)[number];
 
 export const SELECT_COLORS = [
   { id: "gray", label: "Gray", bg: "#e5e5e3", text: "#37352f" },
@@ -73,6 +95,9 @@ export type PropertyValue =
   | { type: "phone"; value: string | null }
   | { type: "person"; value: string[] }
   | { type: "files"; value: FileAttachment[] }
+  | { type: "relation"; value: string[] }
+  | { type: "rollup"; value: string | number | boolean | null | string[] }
+  | { type: "formula"; value: string | number | boolean | null }
   | { type: "created_time"; value: string | null }
   | { type: "last_edited_time"; value: string | null }
   | { type: "created_by"; value: string | null };
@@ -81,6 +106,13 @@ export interface PropertyConfig {
   format?: NumberFormat;
   currency?: string;
   options?: SelectOption[];
+  relationTargetDatabaseId?: string;
+  twoWay?: boolean;
+  reversePropertyId?: string | null;
+  rollupRelationPropertyId?: string;
+  rollupTargetPropertyId?: string;
+  rollupFunction?: RollupFunction;
+  formulaExpression?: string;
 }
 
 export const selectOptionSchema = z.object({
@@ -95,6 +127,13 @@ export const propertyConfigSchema = z.object({
   format: z.enum(["number", "percent", "currency"]).optional(),
   currency: z.string().trim().min(1).max(8).optional(),
   options: z.array(selectOptionSchema).optional(),
+  relationTargetDatabaseId: z.string().uuid().optional(),
+  twoWay: z.boolean().optional(),
+  reversePropertyId: z.string().uuid().nullable().optional(),
+  rollupRelationPropertyId: z.string().uuid().optional(),
+  rollupTargetPropertyId: z.string().uuid().optional(),
+  rollupFunction: z.enum(ROLLUP_FUNCTIONS).optional(),
+  formulaExpression: z.string().max(2000).optional(),
 });
 
 export const dateValueSchema = z.object({
@@ -122,6 +161,15 @@ export const PROPERTY_VALUE_SCHEMAS = {
   phone: z.object({ type: z.literal("phone"), value: z.string().nullable() }),
   person: z.object({ type: z.literal("person"), value: z.array(z.string()) }),
   files: z.object({ type: z.literal("files"), value: z.array(fileAttachmentSchema) }),
+  relation: z.object({ type: z.literal("relation"), value: z.array(z.string()) }),
+  rollup: z.object({
+    type: z.literal("rollup"),
+    value: z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string())]),
+  }),
+  formula: z.object({
+    type: z.literal("formula"),
+    value: z.union([z.string(), z.number(), z.boolean(), z.null()]),
+  }),
   created_time: z.object({ type: z.literal("created_time"), value: z.string().nullable() }),
   last_edited_time: z.object({
     type: z.literal("last_edited_time"),
@@ -143,6 +191,9 @@ export const propertyValueSchema = z.discriminatedUnion("type", [
   PROPERTY_VALUE_SCHEMAS.phone,
   PROPERTY_VALUE_SCHEMAS.person,
   PROPERTY_VALUE_SCHEMAS.files,
+  PROPERTY_VALUE_SCHEMAS.relation,
+  PROPERTY_VALUE_SCHEMAS.rollup,
+  PROPERTY_VALUE_SCHEMAS.formula,
   PROPERTY_VALUE_SCHEMAS.created_time,
   PROPERTY_VALUE_SCHEMAS.last_edited_time,
   PROPERTY_VALUE_SCHEMAS.created_by,
@@ -347,6 +398,48 @@ export function coerceValue(targetType: PropertyType, input: unknown): PropertyV
       return { type: "files", value: [] };
     }
 
+    case "relation": {
+      if (Array.isArray(raw)) {
+        return {
+          type: "relation",
+          value: raw.filter((v): v is string => typeof v === "string" && v.trim().length > 0),
+        };
+      }
+      if (typeof raw === "string" && raw.trim()) {
+        return { type: "relation", value: [raw.trim()] };
+      }
+      return { type: "relation", value: [] };
+    }
+
+    case "rollup": {
+      if (
+        raw === null ||
+        raw === undefined ||
+        typeof raw === "string" ||
+        typeof raw === "number" ||
+        typeof raw === "boolean"
+      ) {
+        return { type: "rollup", value: raw ?? null };
+      }
+      if (Array.isArray(raw)) {
+        return { type: "rollup", value: raw.map((v) => toStringValue(v)).filter(Boolean) };
+      }
+      return { type: "rollup", value: toStringValue(raw) || null };
+    }
+
+    case "formula": {
+      if (
+        raw === null ||
+        raw === undefined ||
+        typeof raw === "string" ||
+        typeof raw === "number" ||
+        typeof raw === "boolean"
+      ) {
+        return { type: "formula", value: raw ?? null };
+      }
+      return { type: "formula", value: toStringValue(raw) || null };
+    }
+
     case "created_time":
     case "last_edited_time":
     case "created_by": {
@@ -376,7 +469,13 @@ export function isPropertyValueEmpty(val: PropertyValue): boolean {
     case "multi_select":
     case "person":
     case "files":
+    case "relation":
       return val.value.length === 0;
+    case "rollup":
+      if (Array.isArray(val.value)) return val.value.length === 0;
+      return val.value === null || val.value === "";
+    case "formula":
+      return val.value === null || val.value === "";
   }
 }
 

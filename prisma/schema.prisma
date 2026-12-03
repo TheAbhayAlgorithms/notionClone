@@ -109,6 +109,7 @@ model Workspace {
   invites     WorkspaceInvite[]
   pages       Page[]
   files       File[]
+  templates   Template[]
 
   @@map("workspaces")
 }
@@ -350,4 +351,31 @@ model File {
   uploader  User?      @relation(fields: [uploadedBy], references: [id])
 
   @@map("files")
+}
+
+model Template {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId       String    @map("workspace_id") @db.Uuid
+  kind              String    @default("page")
+  databaseId        String?   @map("database_id") @db.Uuid
+  sourcePageId      String?   @map("source_page_id") @db.Uuid
+  name              String
+  icon              String?
+  description       String?
+  isDefault         Boolean   @default(false) @map("is_default")
+  defaultProperties Json      @default("{}") @map("default_properties")
+  blocksSnapshot    Json      @default("[]") @map("blocks_snapshot")
+  repeatInterval    String    @default("none") @map("repeat_interval")
+  nextRunAt         DateTime? @map("next_run_at") @db.Timestamptz()
+  lastRunAt         DateTime? @map("last_run_at") @db.Timestamptz()
+  createdBy         String?   @map("created_by") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, kind])
+  @@index([databaseId])
+  @@index([repeatInterval, nextRunAt])
+  @@map("templates")
 }

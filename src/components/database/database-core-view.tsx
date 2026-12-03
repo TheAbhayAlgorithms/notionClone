@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Loader2, Plus } from "lucide-react";
+import { DatabaseTemplatesMenu } from "@/components/database/database-templates-menu";
 import { PropertyConfigPopover } from "@/components/database/property-config-popover";
 import { BoardView } from "@/components/database/views/board-view";
 import { CalendarView } from "@/components/database/views/calendar-view";
@@ -11,6 +12,7 @@ import { ListView } from "@/components/database/views/list-view";
 import { TableView } from "@/components/database/views/table-view";
 import { TimelineView } from "@/components/database/views/timeline-view";
 import { ViewTabs } from "@/components/database/views/view-tabs";
+import { ViewQueryToolbar } from "@/components/database/views/view-query-toolbar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PROPERTY_TYPES, type PropertyType } from "@/lib/database-properties";
@@ -83,6 +85,7 @@ export function DatabaseCoreView({
         </div>
 
         <div className="relative flex items-center gap-2">
+          <DatabaseTemplatesMenu rowQuery={rowQuery} />
           <Button
             type="button"
             variant="outline"
@@ -161,6 +164,8 @@ export function DatabaseCoreView({
                 workspaceId={workspaceId}
                 databaseId={databaseId}
                 property={prop}
+                allProperties={properties}
+                sampleRow={rowQuery.rows[0]}
                 onClose={() => setOpenConfigPropId(null)}
                 onUpdated={reloadDatabase}
               />
@@ -171,6 +176,9 @@ export function DatabaseCoreView({
 
       {/* View Tabs */}
       <ViewTabs rowQuery={rowQuery} />
+
+      {/* Filter, Sort, Group & Search Toolbar */}
+      {activeView && <ViewQueryToolbar key={activeView.id} rowQuery={rowQuery} view={activeView} />}
 
       {/* Active View */}
       {activeView?.type === "table" && <TableView rowQuery={rowQuery} view={activeView} />}

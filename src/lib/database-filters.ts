@@ -129,7 +129,11 @@ export function getOperatorsForPropertyType(type: PropertyType): FilterOperatorO
     case "created_by":
       return PERSON_OPERATOR_OPTIONS;
     case "files":
+    case "relation":
       return [{ value: "is_empty", label: "Is empty", needsValue: false }];
+    case "rollup":
+    case "formula":
+      return TEXT_OPERATOR_OPTIONS;
   }
 }
 

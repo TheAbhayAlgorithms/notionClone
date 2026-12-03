@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Paperclip, Plus, X } from "lucide-react";
+import { RelationPicker } from "@/components/database/relation-picker";
 import { Input } from "@/components/ui/input";
 import {
   formatNumberProperty,
@@ -12,6 +13,7 @@ import {
   type SelectOption,
 } from "@/lib/database-properties";
 import type { DbMemberDTO, DbPropertyDTO } from "@/server/services/databases";
+import type { RelatedPageSummary } from "@/server/services/relations";
 
 function getOptionColors(colorId: string) {
   return SELECT_COLORS.find((c) => c.id === colorId) ?? SELECT_COLORS[0];
@@ -24,6 +26,8 @@ interface PropertyValueCellProps {
   workspaceId: string;
   rowId: string;
   onChange: (nextValue: unknown) => void;
+  onChangeRelations?: (targetPageIds: string[]) => void;
+  relatedPages?: Record<string, RelatedPageSummary>;
   onCreateSelectOption?: (propertyId: string, name: string) => Promise<SelectOption | null>;
 }
 
@@ -34,6 +38,8 @@ export function PropertyValueCell({
   workspaceId,
   rowId,
   onChange,
+  onChangeRelations,
+  relatedPages = {},
   onCreateSelectOption,
 }: PropertyValueCellProps) {
   const [selectOpen, setSelectOpen] = React.useState(false);
@@ -41,6 +47,55 @@ export function PropertyValueCell({
   const [uploadingFile, setUploadingFile] = React.useState(false);
 
   const options = property.config.options ?? [];
+
+  if (property.type === "relation") {
+    const linkedIds = value.type === "relation" ? value.value : [];
+    return (
+      <RelationPicker
+        workspaceId={workspaceId}
+        targetDatabaseId={property.config.relationTargetDatabaseId ?? ""}
+        selectedIds={linkedIds}
+        relatedPages={relatedPages}
+        onChange={(nextIds) => {
+          if (onChangeRelations) onChangeRelations(nextIds);
+          else onChange(nextIds);
+        }}
+      />
+    );
+  }
+
+  if (property.type === "rollup") {
+    const raw = value.type === "rollup" ? value.value : null;
+    if (Array.isArray(raw)) {
+      return (
+        <div className="flex flex-wrap gap-1" data-testid={`prop-val-${property.id}`}>
+          {raw.length === 0 ? (
+            <span className="text-xs text-muted-foreground">—</span>
+          ) : (
+            raw.map((item, idx) => (
+              <span key={`${item}-${idx}`} className="rounded bg-muted px-1.5 py-0.5 text-[11px]">
+                {item}
+              </span>
+            ))
+          )}
+        </div>
+      );
+    }
+    return (
+      <span className="text-xs font-medium" data-testid={`prop-val-${property.id}`}>
+        {raw === null || raw === "" ? "—" : String(raw)}
+      </span>
+    );
+  }
+
+  if (property.type === "formula") {
+    const raw = value.type === "formula" ? value.value : null;
+    return (
+      <span className="text-xs font-medium" data-testid={`prop-val-${property.id}`}>
+        {raw === null || raw === "" ? "—" : String(raw)}
+      </span>
+    );
+  }
 
   if (property.type === "created_time" || property.type === "last_edited_time") {
     const iso =

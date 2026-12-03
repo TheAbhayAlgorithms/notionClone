@@ -169,13 +169,15 @@ function buildConditionSql(
 
   const type: PropertyType = prop.type;
 
-  // Text-like properties
+  // Text-like & computed properties (materialized in pages.properties JSONB)
   if (
     type === "title" ||
     type === "text" ||
     type === "url" ||
     type === "email" ||
-    type === "phone"
+    type === "phone" ||
+    type === "rollup" ||
+    type === "formula"
   ) {
     const expr = buildTextExpr(prop, pb);
     const valStr = typeof cond.value === "string" ? cond.value : "";
@@ -343,10 +345,14 @@ function buildConditionSql(
     return `COALESCE(p.properties -> ${propParam}::text -> 'value', '[]'::jsonb) @> ${jsonArrParam}::jsonb`;
   }
 
-  // Files property
+  // Files & Relation properties
   if (type === "files" && cond.operator === "is_empty") {
     const propParam = pb.add(assertUuid(prop.id, "propertyId"));
     return `jsonb_array_length(COALESCE(p.properties -> ${propParam}::text -> 'value', '[]'::jsonb)) = 0`;
+  }
+  if (type === "relation" && cond.operator === "is_empty") {
+    const propParam = pb.add(assertUuid(prop.id, "propertyId"));
+    return `NOT EXISTS (SELECT 1 FROM page_relations pr WHERE pr.property_id = ${propParam}::uuid AND pr.from_page_id = p.id)`;
   }
 
   return null;

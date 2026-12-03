@@ -2,7 +2,18 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronRight, ImageIcon, Smile, Star, Trash2, Upload, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  ChevronRight,
+  Copy,
+  ImageIcon,
+  LayoutTemplate,
+  Smile,
+  Star,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { BlockEditor } from "@/components/editor/block-editor";
 import { RowPropertiesPanel } from "@/components/database/row-properties-panel";
 import { Button } from "@/components/ui/button";
@@ -33,8 +44,40 @@ export function PageEditorShell({
   initialBacklinks?: BacklinkItem[];
   parentDatabase?: DatabaseDetailDTO | null;
 }) {
+  const router = useRouter();
   const { workspaceId, updatePageLocal, savePageMeta, toggleFavorite, archivePage } =
     useWorkspacePages();
+  const [templateSaved, setTemplateSaved] = React.useState(false);
+
+  async function handleSaveAsTemplate() {
+    const res = await fetch(`/api/workspaces/${workspaceId}/templates`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "page",
+        sourcePageId: initialPage.id,
+        name: title.trim() || "Untitled Template",
+        icon,
+      }),
+    });
+    if (res.ok) {
+      setTemplateSaved(true);
+      window.setTimeout(() => setTemplateSaved(false), 2000);
+    }
+  }
+
+  async function handleDuplicatePage() {
+    const res = await fetch(`/api/workspaces/${workspaceId}/pages/${initialPage.id}/duplicate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ includeDatabaseRows: true }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { id: string };
+      router.push(`/w/${workspaceId}/${data.id}`);
+      router.refresh();
+    }
+  }
 
   const [title, setTitle] = React.useState(initialPage.title);
   const [icon, setIcon] = React.useState<string | null>(initialPage.icon);
@@ -156,6 +199,26 @@ export function PageEditorShell({
               {saveState === "saving" ? "Saving..." : "Saved"}
             </span>
           )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => void handleSaveAsTemplate()}
+            data-testid="save-as-template-button"
+          >
+            <LayoutTemplate className="h-4 w-4 text-muted-foreground" />
+            {templateSaved ? "Template saved" : "Save as template"}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => void handleDuplicatePage()}
+            data-testid="duplicate-page-button"
+          >
+            <Copy className="h-4 w-4 text-muted-foreground" />
+            Duplicate
+          </Button>
           <Button
             type="button"
             variant="ghost"

@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Home, LogOut, PanelLeftClose, Settings, Users } from "lucide-react";
+import { Home, LayoutTemplate, LogOut, PanelLeftClose, Settings, Users } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,6 +39,12 @@ export function Sidebar({ isOpen, onClose, currentWorkspace, workspaces, user }:
           label: "Overview",
           icon: Home,
           active: pathname === `/w/${currentWorkspace.id}`,
+        },
+        {
+          href: `/w/${currentWorkspace.id}/templates`,
+          label: "Templates",
+          icon: LayoutTemplate,
+          active: pathname.startsWith(`/w/${currentWorkspace.id}/templates`),
         },
         {
           href: `/w/${currentWorkspace.id}/members`,

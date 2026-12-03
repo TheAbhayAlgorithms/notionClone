@@ -20,7 +20,12 @@ import {
 } from "lucide-react";
 import { PropertyValueCell } from "@/components/database/property-value-cell";
 import { Button } from "@/components/ui/button";
-import type { DbViewDTO } from "@/lib/database-views";
+import {
+  AGGREGATE_FUNCTIONS,
+  computePropertyAggregate,
+  type AggregateFn,
+} from "@/lib/database-filters";
+import { groupRowsByProperty, type DbViewDTO } from "@/lib/database-views";
 import type { RowQueryClient } from "@/lib/row-query";
 import type { DbPropertyDTO, DbRowDTO } from "@/server/services/databases";
 
@@ -37,8 +42,10 @@ export function TableView({ rowQuery, view }: TableViewProps) {
     properties,
     rows,
     members,
+    relatedPages,
     createRow,
     updateRowProperty,
+    setRowRelations,
     deleteRow,
     reorderProperty,
     createSelectOption,
@@ -77,9 +84,11 @@ export function TableView({ rowQuery, view }: TableViewProps) {
               property={prop}
               value={val}
               members={members}
+              relatedPages={relatedPages}
               workspaceId={workspaceId}
               rowId={row.id}
               onChange={(nextVal) => void updateRowProperty(row.id, prop.id, nextVal)}
+              onChangeRelations={(nextIds) => void setRowRelations(row.id, prop.id, nextIds)}
               onCreateSelectOption={createSelectOption}
             />
           );
@@ -90,8 +99,10 @@ export function TableView({ rowQuery, view }: TableViewProps) {
     visibleProperties,
     columnWidths,
     members,
+    relatedPages,
     workspaceId,
     updateRowProperty,
+    setRowRelations,
     createSelectOption,
   ]);
 
@@ -195,6 +206,34 @@ export function TableView({ rowQuery, view }: TableViewProps) {
 
   const virtualItems = rowVirtualizer.getVirtualItems();
   const totalSize = rowVirtualizer.getTotalSize();
+
+  const groupByProp = React.useMemo(
+    () => properties.find((p) => p.id === view.config.groupByPropertyId),
+    [properties, view.config.groupByPropertyId]
+  );
+  const subGroupByProp = React.useMemo(
+    () =>
+      view.config.subGroupByPropertyId &&
+      view.config.subGroupByPropertyId !== view.config.groupByPropertyId
+        ? properties.find((p) => p.id === view.config.subGroupByPropertyId)
+        : undefined,
+    [properties, view.config.groupByPropertyId, view.config.subGroupByPropertyId]
+  );
+
+  const groupedSections = React.useMemo(() => {
+    if (!groupByProp) return null;
+    return groupRowsByProperty(rows, groupByProp, members).map((group) => ({
+      ...group,
+      subGroups: subGroupByProp ? groupRowsByProperty(group.rows, subGroupByProp, members) : null,
+    }));
+  }, [rows, groupByProp, subGroupByProp, members]);
+
+  const aggregatesConfig = view.config.aggregates ?? {};
+  const setColumnAggregate = (propertyId: string, fn: AggregateFn) => {
+    void updateViewConfig(view.id, {
+      aggregates: { ...aggregatesConfig, [propertyId]: fn },
+    });
+  };
 
   return (
     <div data-testid="database-table-view" className="space-y-2">
@@ -303,10 +342,85 @@ export function TableView({ rowQuery, view }: TableViewProps) {
             </div>
           ))}
 
-          {/* Virtualized Rows */}
+          {/* Rows (Grouped or Virtualized) */}
           {tableRows.length === 0 ? (
             <div className="p-6 text-center text-xs text-muted-foreground">
               No rows yet. Add a row below.
+            </div>
+          ) : groupedSections ? (
+            <div data-testid="table-grouped-rows">
+              {groupedSections.map((group) => (
+                <div key={group.key} data-testid={`table-group-${group.key}`}>
+                  <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-3 py-1.5 text-xs font-medium">
+                    <span
+                      className="rounded px-1.5 py-0.5"
+                      style={
+                        group.bg ? { backgroundColor: group.bg, color: group.text } : undefined
+                      }
+                    >
+                      {group.label}
+                    </span>
+                    <span
+                      className="text-muted-foreground"
+                      data-testid={`table-group-count-${group.key}`}
+                    >
+                      {group.rows.length}
+                    </span>
+                  </div>
+
+                  {group.subGroups
+                    ? group.subGroups.map((sub) => (
+                        <div key={`${group.key}:${sub.key}`} className="pl-4">
+                          <div className="flex items-center gap-2 border-b border-border bg-muted/20 px-3 py-1 text-[11px] font-medium text-muted-foreground">
+                            <span>{sub.label}</span>
+                            <span>({sub.rows.length})</span>
+                          </div>
+                          {sub.rows.map((r) => {
+                            const tableRow = tableRows.find((tr) => tr.original.id === r.id);
+                            if (!tableRow) return null;
+                            return (
+                              <div
+                                key={r.id}
+                                data-testid={`table-row-${r.id}`}
+                                className="group flex h-[40px] items-center border-b border-border hover:bg-accent/25"
+                              >
+                                {tableRow.getVisibleCells().map((cell) => (
+                                  <div
+                                    key={cell.id}
+                                    style={{ width: `${cell.column.getSize()}px` }}
+                                    className="flex h-full shrink-0 items-center border-r border-border px-2"
+                                  >
+                                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                  </div>
+                                ))}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ))
+                    : group.rows.map((r) => {
+                        const tableRow = tableRows.find((tr) => tr.original.id === r.id);
+                        if (!tableRow) return null;
+                        return (
+                          <div
+                            key={r.id}
+                            data-testid={`table-row-${r.id}`}
+                            className="group flex h-[40px] items-center border-b border-border hover:bg-accent/25"
+                          >
+                            {tableRow.getVisibleCells().map((cell) => (
+                              <div
+                                key={cell.id}
+                                style={{ width: `${cell.column.getSize()}px` }}
+                                className="flex h-full shrink-0 items-center border-r border-border px-2"
+                              >
+                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })}
+                </div>
+              ))}
             </div>
           ) : (
             <div style={{ height: `${totalSize}px`, position: "relative" }}>
@@ -361,19 +475,80 @@ export function TableView({ rowQuery, view }: TableViewProps) {
               })}
             </div>
           )}
+
+          {/* Aggregate Footer Row */}
+          <div
+            data-testid="table-aggregate-footer"
+            className="flex border-t border-border bg-muted/30 text-[11px]"
+          >
+            {visibleProperties.map((prop) => {
+              const fn: AggregateFn =
+                aggregatesConfig[prop.id] ?? (prop.type === "title" ? "count" : "none");
+              const result = computePropertyAggregate(rows, prop, fn);
+              const width = columnWidths[prop.id] ?? (prop.type === "title" ? 220 : 170);
+              const allowedFns =
+                prop.type === "number"
+                  ? AGGREGATE_FUNCTIONS
+                  : (["none", "count", "percent_empty"] as const);
+
+              return (
+                <div
+                  key={prop.id}
+                  style={{ width: `${width}px` }}
+                  className="flex shrink-0 items-center justify-between gap-1 border-r border-border px-2 py-1.5"
+                >
+                  <select
+                    aria-label={`Aggregate for ${prop.name}`}
+                    value={fn}
+                    onChange={(e) => setColumnAggregate(prop.id, e.target.value as AggregateFn)}
+                    data-testid={`aggregate-select-${prop.name}`}
+                    className="h-5 rounded bg-transparent text-[11px] text-muted-foreground focus:outline-none"
+                  >
+                    {allowedFns.map((f) => (
+                      <option key={f} value={f}>
+                        {f === "none" ? "Calculate" : f.replace(/_/g, " ")}
+                      </option>
+                    ))}
+                  </select>
+                  {result.formatted && (
+                    <span
+                      data-testid={`aggregate-value-${prop.name}`}
+                      className="font-medium text-foreground"
+                    >
+                      {result.formatted}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+            <div className="w-20 shrink-0 px-2 py-1.5" />
+          </div>
         </div>
       </div>
 
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => void createRow()}
-        data-testid="database-add-row"
-      >
-        <Plus className="h-3.5 w-3.5" />
-        New row
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => void createRow()}
+          data-testid="database-add-row"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          New row
+        </Button>
+        {rowQuery.nextCursor && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void rowQuery.loadMoreRows()}
+            data-testid="database-load-more"
+          >
+            Load more
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

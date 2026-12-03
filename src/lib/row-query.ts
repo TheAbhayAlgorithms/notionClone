@@ -9,6 +9,7 @@ import type {
   DbPropertyDTO,
   DbRowDTO,
 } from "@/server/services/databases";
+import type { RelatedPageSummary } from "@/server/services/relations";
 
 export interface RowQueryClient {
   workspaceId: string;
@@ -19,9 +20,18 @@ export interface RowQueryClient {
   rows: DbRowDTO[];
   views: DbViewDTO[];
   members: DbMemberDTO[];
+  relatedPages: Record<string, RelatedPageSummary>;
   activeView: DbViewDTO | null;
+  canEditView: boolean;
+  hasUnsavedChanges: boolean;
+  queryLoading: boolean;
+  totalCount: number;
+  nextCursor: string | null;
   setActiveViewId: (viewId: string) => void;
   reloadDatabase: () => Promise<void>;
+  loadMoreRows: () => Promise<void>;
+  resetViewChanges: (viewId: string) => void;
+  saveViewChanges: (viewId: string) => Promise<void>;
   addView: (type: DbViewType, name?: string) => Promise<DbViewDTO | null>;
   renameView: (viewId: string, name: string) => Promise<void>;
   duplicateView: (viewId: string) => Promise<void>;
@@ -33,6 +43,7 @@ export interface RowQueryClient {
     properties?: Record<string, unknown>;
   }) => Promise<DbRowDTO | null>;
   updateRowProperty: (rowId: string, propertyId: string, nextValue: unknown) => Promise<void>;
+  setRowRelations: (rowId: string, propertyId: string, targetPageIds: string[]) => Promise<void>;
   moveRow: (
     rowId: string,
     afterId: string | null,
@@ -67,6 +78,13 @@ export function useRowQuery(
   const [activeViewId, setActiveViewId] = React.useState<string | null>(
     initialDatabase?.views[0]?.id ?? null
   );
+  const [draftConfigs, setDraftConfigs] = React.useState<Record<string, Partial<DbViewConfig>>>({});
+  const [queriedRows, setQueriedRows] = React.useState<DbRowDTO[] | null>(null);
+  const [totalCount, setTotalCount] = React.useState<number>(initialDatabase?.rows.length ?? 0);
+  const [nextCursor, setNextCursor] = React.useState<string | null>(null);
+  const [queryLoading, setQueryLoading] = React.useState(false);
+
+  const canEditView = database ? database.currentUserRole !== "guest" : true;
 
   const reloadDatabase = React.useCallback(async () => {
     const res = await fetch(`/api/workspaces/${workspaceId}/databases/${databaseId}`);
@@ -102,10 +120,107 @@ export function useRowQuery(
   }, [initialDatabase, workspaceId, databaseId]);
 
   const views = React.useMemo(() => database?.views ?? [], [database?.views]);
-  const activeView = React.useMemo(
+  const rawActiveView = React.useMemo(
     () => views.find((v) => v.id === activeViewId) ?? views[0] ?? null,
     [views, activeViewId]
   );
+
+  const activeView = React.useMemo(() => {
+    if (!rawActiveView) return null;
+    const draft = draftConfigs[rawActiveView.id];
+    if (!draft) return rawActiveView;
+    return {
+      ...rawActiveView,
+      config: { ...rawActiveView.config, ...draft },
+    };
+  }, [rawActiveView, draftConfigs]);
+
+  const hasUnsavedChanges = Boolean(
+    rawActiveView &&
+    draftConfigs[rawActiveView.id] &&
+    Object.keys(draftConfigs[rawActiveView.id] ?? {}).length > 0
+  );
+
+  const hasActiveServerQuery = React.useCallback((cfg: DbViewConfig | undefined): boolean => {
+    if (!cfg) return false;
+    const hasFilters = Boolean(cfg.filters && cfg.filters.items.length > 0);
+    const hasSorts = Boolean(cfg.sorts && cfg.sorts.length > 0);
+    const hasSearch = Boolean(cfg.search && cfg.search.trim().length > 0);
+    return hasFilters || hasSorts || hasSearch;
+  }, []);
+
+  const runServerQuery = React.useCallback(
+    async (cfg: DbViewConfig, cursor?: string | null, append = false) => {
+      setQueryLoading(true);
+      try {
+        const res = await fetch(`/api/workspaces/${workspaceId}/databases/${databaseId}/query`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            filters: cfg.filters,
+            sorts: cfg.sorts,
+            search: cfg.search,
+            cursor: cursor ?? null,
+            limit: 500,
+          }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          rows: DbRowDTO[];
+          totalCount: number;
+          nextCursor: string | null;
+        };
+        setQueriedRows((prev) => (append && prev ? [...prev, ...data.rows] : data.rows));
+        setTotalCount(data.totalCount);
+        setNextCursor(data.nextCursor);
+      } finally {
+        setQueryLoading(false);
+      }
+    },
+    [workspaceId, databaseId]
+  );
+
+  const isServerQueryActive = Boolean(activeView && hasActiveServerQuery(activeView.config));
+
+  React.useEffect(() => {
+    if (!database || !activeView || !isServerQueryActive) return;
+    let cancelled = false;
+    void fetch(`/api/workspaces/${workspaceId}/databases/${databaseId}/query`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        filters: activeView.config.filters,
+        sorts: activeView.config.sorts,
+        search: activeView.config.search,
+        cursor: null,
+        limit: 500,
+      }),
+    })
+      .then(async (res) => {
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          rows: DbRowDTO[];
+          totalCount: number;
+          nextCursor: string | null;
+        };
+        if (!cancelled) {
+          setQueriedRows(data.rows);
+          setTotalCount(data.totalCount);
+          setNextCursor(data.nextCursor);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setQueryLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [database, activeView, isServerQueryActive, workspaceId, databaseId]);
+
+  const loadMoreRows = React.useCallback(async () => {
+    if (!activeView || !nextCursor) return;
+    await runServerQuery(activeView.config, nextCursor, true);
+  }, [activeView, nextCursor, runServerQuery]);
 
   const addView = React.useCallback(
     async (type: DbViewType, name?: string): Promise<DbViewDTO | null> => {
@@ -183,6 +298,14 @@ export function useRowQuery(
 
   const updateViewConfig = React.useCallback(
     async (viewId: string, patch: Partial<DbViewConfig>) => {
+      if (!canEditView) {
+        setDraftConfigs((prev) => ({
+          ...prev,
+          [viewId]: { ...(prev[viewId] ?? {}), ...patch },
+        }));
+        return;
+      }
+
       setDatabase((prev) => {
         if (!prev) return prev;
         return {
@@ -199,7 +322,25 @@ export function useRowQuery(
         body: JSON.stringify({ config: patch }),
       });
     },
-    [workspaceId, databaseId]
+    [workspaceId, databaseId, canEditView]
+  );
+
+  const resetViewChanges = React.useCallback((viewId: string) => {
+    setDraftConfigs((prev) => {
+      const next = { ...prev };
+      delete next[viewId];
+      return next;
+    });
+  }, []);
+
+  const saveViewChanges = React.useCallback(
+    async (viewId: string) => {
+      const draft = draftConfigs[viewId];
+      if (!draft || !canEditView) return;
+      await updateViewConfig(viewId, draft);
+      resetViewChanges(viewId);
+    },
+    [draftConfigs, canEditView, updateViewConfig, resetViewChanges]
   );
 
   const createRow = React.useCallback(
@@ -223,6 +364,27 @@ export function useRowQuery(
     [workspaceId, databaseId, reloadDatabase]
   );
 
+  const broadcastDbUpdate = React.useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("db-rows-updated", {
+          detail: { workspaceId, sourceDatabaseId: databaseId },
+        })
+      );
+    }
+  }, [workspaceId, databaseId]);
+
+  React.useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<{ workspaceId?: string; sourceDatabaseId?: string }>).detail;
+      if (detail?.workspaceId === workspaceId && detail?.sourceDatabaseId !== databaseId) {
+        void reloadDatabase();
+      }
+    };
+    window.addEventListener("db-rows-updated", handler);
+    return () => window.removeEventListener("db-rows-updated", handler);
+  }, [workspaceId, databaseId, reloadDatabase]);
+
   const updateRowProperty = React.useCallback(
     async (rowId: string, propertyId: string, nextValue: unknown) => {
       const res = await fetch(
@@ -233,9 +395,30 @@ export function useRowQuery(
           body: JSON.stringify({ propertyId, value: nextValue }),
         }
       );
-      if (res.ok) await reloadDatabase();
+      if (res.ok) {
+        await reloadDatabase();
+        broadcastDbUpdate();
+      }
     },
-    [workspaceId, databaseId, reloadDatabase]
+    [workspaceId, databaseId, reloadDatabase, broadcastDbUpdate]
+  );
+
+  const setRowRelations = React.useCallback(
+    async (rowId: string, propertyId: string, targetPageIds: string[]) => {
+      const res = await fetch(
+        `/api/workspaces/${workspaceId}/databases/${databaseId}/rows/${rowId}/relations`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ propertyId, targetPageIds }),
+        }
+      );
+      if (res.ok) {
+        await reloadDatabase();
+        broadcastDbUpdate();
+      }
+    },
+    [workspaceId, databaseId, reloadDatabase, broadcastDbUpdate]
   );
 
   const moveRow = React.useCallback(
@@ -324,12 +507,21 @@ export function useRowQuery(
     database,
     loading,
     properties: database?.properties ?? [],
-    rows: database?.rows ?? [],
+    rows: isServerQueryActive ? (queriedRows ?? database?.rows ?? []) : (database?.rows ?? []),
     views,
     members: database?.members ?? [],
+    relatedPages: database?.relatedPages ?? {},
     activeView,
+    canEditView,
+    hasUnsavedChanges,
+    queryLoading,
+    totalCount: isServerQueryActive ? totalCount : (database?.rows.length ?? 0),
+    nextCursor: isServerQueryActive ? nextCursor : null,
     setActiveViewId,
     reloadDatabase,
+    loadMoreRows,
+    resetViewChanges,
+    saveViewChanges,
     addView,
     renameView,
     duplicateView,
@@ -338,6 +530,7 @@ export function useRowQuery(
     updateViewConfig,
     createRow,
     updateRowProperty,
+    setRowRelations,
     moveRow,
     deleteRow,
     addProperty,

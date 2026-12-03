@@ -12,6 +12,7 @@ import {
   type SelectOption,
 } from "@/lib/database-properties";
 import type { DbViewConfig, DbViewDTO, DbViewType } from "@/lib/database-views";
+import { analyzePropertyDependencies } from "@/lib/database-formulas";
 import {
   compareFractionalPositions,
   computeAppendPosition,
@@ -19,6 +20,12 @@ import {
 } from "@/lib/page-tree";
 import { BadRequestError, NotFoundError } from "@/server/errors";
 import { requireMember } from "@/server/permissions";
+import {
+  hydrateAndComputeRows,
+  recomputeDatabaseComputedProperties,
+  syncTwoWayRelationProperty,
+  type RelatedPageSummary,
+} from "@/server/services/relations";
 
 export interface DbPropertyDTO {
   id: string;
@@ -54,10 +61,71 @@ export interface DatabaseDetailDTO {
   workspaceId: string;
   title: string;
   icon: string | null;
+  currentUserRole: MembershipRole;
   properties: DbPropertyDTO[];
   views: DbViewDTO[];
   rows: DbRowDTO[];
+  relatedPages: Record<string, RelatedPageSummary>;
   members: DbMemberDTO[];
+}
+
+export interface RawDatabaseRowRecord {
+  id: string;
+  databaseId: string | null;
+  title: string;
+  icon: string | null;
+  coverUrl: string | null;
+  position: string;
+  properties: unknown;
+  createdBy: string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+/**
+ * Hydrates a raw `pages` row record into a typed `DbRowDTO` using the database's property schema.
+ */
+export function hydrateDatabaseRow(
+  r: RawDatabaseRowRecord,
+  databaseId: string,
+  properties: ReadonlyArray<DbPropertyDTO>
+): DbRowDTO {
+  const stored =
+    r.properties && typeof r.properties === "object"
+      ? (r.properties as Record<string, unknown>)
+      : {};
+  const hydrated: Record<string, PropertyValue> = {};
+  const createdAtIso =
+    r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt);
+  const updatedAtIso =
+    r.updatedAt instanceof Date ? r.updatedAt.toISOString() : String(r.updatedAt);
+
+  for (const prop of properties) {
+    if (prop.type === "title") {
+      hydrated[prop.id] = { type: "title", value: r.title };
+    } else if (prop.type === "created_time") {
+      hydrated[prop.id] = { type: "created_time", value: createdAtIso };
+    } else if (prop.type === "last_edited_time") {
+      hydrated[prop.id] = { type: "last_edited_time", value: updatedAtIso };
+    } else if (prop.type === "created_by") {
+      hydrated[prop.id] = { type: "created_by", value: r.createdBy };
+    } else {
+      hydrated[prop.id] = coerceValue(prop.type, stored[prop.id]);
+    }
+  }
+
+  return {
+    id: r.id,
+    databaseId: r.databaseId ?? databaseId,
+    title: r.title,
+    icon: r.icon,
+    coverUrl: r.coverUrl,
+    position: r.position,
+    properties: hydrated,
+    createdBy: r.createdBy,
+    createdAt: createdAtIso,
+    updatedAt: updatedAtIso,
+  };
 }
 
 function parseConfig(raw: unknown): PropertyConfig {
@@ -138,7 +206,7 @@ export async function getDatabase(
   workspaceId: string,
   databaseId: string
 ): Promise<DatabaseDetailDTO> {
-  await requireMember(workspaceId, MembershipRole.guest);
+  const member = await requireMember(workspaceId, MembershipRole.guest);
 
   const database = await db.page.findFirst({
     where: { id: databaseId, workspaceId, kind: PageKind.database, isArchived: false },
@@ -219,51 +287,27 @@ export async function getDatabase(
       position: p.position,
     }));
 
-  const rows: DbRowDTO[] = rawRows
+  const baseRows: DbRowDTO[] = rawRows
     .sort((a, b) => compareFractionalPositions(a.position, b.position))
-    .map((r) => {
-      const stored =
-        r.properties && typeof r.properties === "object"
-          ? (r.properties as Record<string, unknown>)
-          : {};
-      const hydrated: Record<string, PropertyValue> = {};
+    .map((r) => hydrateDatabaseRow(r, databaseId, properties));
 
-      for (const prop of properties) {
-        if (prop.type === "title") {
-          hydrated[prop.id] = { type: "title", value: r.title };
-        } else if (prop.type === "created_time") {
-          hydrated[prop.id] = { type: "created_time", value: r.createdAt.toISOString() };
-        } else if (prop.type === "last_edited_time") {
-          hydrated[prop.id] = { type: "last_edited_time", value: r.updatedAt.toISOString() };
-        } else if (prop.type === "created_by") {
-          hydrated[prop.id] = { type: "created_by", value: r.createdBy };
-        } else {
-          hydrated[prop.id] = coerceValue(prop.type, stored[prop.id]);
-        }
-      }
-
-      return {
-        id: r.id,
-        databaseId: r.databaseId ?? databaseId,
-        title: r.title,
-        icon: r.icon,
-        coverUrl: r.coverUrl,
-        position: r.position,
-        properties: hydrated,
-        createdBy: r.createdBy,
-        createdAt: r.createdAt.toISOString(),
-        updatedAt: r.updatedAt.toISOString(),
-      };
-    });
+  const { rows, relatedPages } = await hydrateAndComputeRows(
+    workspaceId,
+    databaseId,
+    properties,
+    baseRows
+  );
 
   return {
     id: database.id,
     workspaceId: database.workspaceId,
     title: database.title,
     icon: database.icon,
+    currentUserRole: member.role,
     properties,
     views,
     rows,
+    relatedPages,
     members: memberships.map((m) => ({
       userId: m.user.id,
       name: m.user.name,
@@ -331,15 +375,60 @@ export async function updateProperty(
     throw new NotFoundError("Property not found");
   }
 
+  if (input.config !== undefined || input.name !== undefined) {
+    const allPropsRaw = await db.dbProperty.findMany({
+      where: { databaseId },
+      select: { id: true, databaseId: true, name: true, type: true, config: true, position: true },
+    });
+    const nextProps: DbPropertyDTO[] = allPropsRaw.map((p) =>
+      p.id === propertyId
+        ? {
+            id: p.id,
+            databaseId: p.databaseId,
+            name: input.name ?? p.name,
+            type: p.type as PropertyType,
+            config: input.config ?? parseConfig(p.config),
+            position: p.position,
+          }
+        : {
+            id: p.id,
+            databaseId: p.databaseId,
+            name: p.name,
+            type: p.type as PropertyType,
+            config: parseConfig(p.config),
+            position: p.position,
+          }
+    );
+    const { cycleError } = analyzePropertyDependencies(nextProps);
+    if (cycleError) {
+      throw new BadRequestError(cycleError);
+    }
+  }
+
+  let nextConfig = input.config;
+  if (prop.type === "relation" && nextConfig?.relationTargetDatabaseId) {
+    nextConfig = await syncTwoWayRelationProperty(
+      workspaceId,
+      databaseId,
+      propertyId,
+      input.name ?? prop.name,
+      nextConfig
+    );
+  }
+
   const updated = await db.dbProperty.update({
     where: { id: propertyId },
     data: {
       ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.config !== undefined
-        ? { config: input.config as unknown as Prisma.InputJsonValue }
+      ...(nextConfig !== undefined
+        ? { config: nextConfig as unknown as Prisma.InputJsonValue }
         : {}),
     },
   });
+
+  if (prop.type === "rollup" || prop.type === "formula" || input.name !== undefined) {
+    await recomputeDatabaseComputedProperties(workspaceId, databaseId);
+  }
 
   return {
     id: updated.id,
@@ -657,6 +746,20 @@ export async function updateRowProperty(
       data: { properties: existing as unknown as Prisma.InputJsonValue },
     });
   }
+
+  await recomputeDatabaseComputedProperties(workspaceId, databaseId);
+
+  // Recompute any related databases that reference this database via relation/rollup
+  const incomingLinks = await db.pageRelation.findMany({
+    where: { toPageId: rowId },
+    select: { property: { select: { databaseId: true } } },
+  });
+  const relatedDbIds = Array.from(
+    new Set(incomingLinks.map((l) => l.property.databaseId).filter((id) => id !== databaseId))
+  );
+  await Promise.all(
+    relatedDbIds.map((relDbId) => recomputeDatabaseComputedProperties(workspaceId, relDbId))
+  );
 
   return { id: rowId, propertyId, value: coerced };
 }
