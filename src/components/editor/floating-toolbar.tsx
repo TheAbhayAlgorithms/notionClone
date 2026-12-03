@@ -9,6 +9,7 @@ import {
   Highlighter,
   Italic,
   Link2,
+  MessageSquarePlus,
   Palette,
   Strikethrough,
   Underline,
@@ -24,7 +25,13 @@ const HIGHLIGHT_SWATCHES = [
   { id: "pink", label: "Pink", hex: "#fbcfe8" },
 ];
 
-export function FloatingToolbar({ editor }: { editor: Editor }) {
+export function FloatingToolbar({
+  editor,
+  onCommentSelection,
+}: {
+  editor: Editor;
+  onCommentSelection?: (quotedText: string) => void;
+}) {
   const [linkOpen, setLinkOpen] = React.useState(false);
   const [colorOpen, setColorOpen] = React.useState(false);
   const [linkUrl, setLinkUrl] = React.useState("");
@@ -140,6 +147,25 @@ export function FloatingToolbar({ editor }: { editor: Editor }) {
           >
             <Palette className="h-3.5 w-3.5" />
           </button>
+          {onCommentSelection && (
+            <button
+              type="button"
+              aria-label="Comment on selection"
+              data-testid="floating-comment-button"
+              onClick={() => {
+                const { from, to } = editor.state.selection;
+                const selected = editor.state.doc.textBetween(from, to, " ").trim();
+                if (selected) {
+                  editor.chain().focus().setHighlight({ color: "#fef08a" }).run();
+                  onCommentSelection(selected);
+                }
+              }}
+              className="flex h-7 items-center gap-1 rounded px-1.5 text-xs hover:bg-accent cursor-pointer"
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5" />
+              <span>Comment</span>
+            </button>
+          )}
         </div>
 
         {linkOpen && (

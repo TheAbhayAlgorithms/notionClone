@@ -3,6 +3,7 @@
 import * as React from "react";
 import { HelpCircle, Menu, PanelLeft, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { NotificationsInbox } from "@/components/shell/notifications-inbox";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 
 interface TopBarProps {
@@ -69,6 +70,7 @@ export function TopBar({
             <HelpCircle className="h-4 w-4" />
           </Button>
         )}
+        {hasWorkspace && <NotificationsInbox />}
         <ThemeToggle />
       </div>
     </header>

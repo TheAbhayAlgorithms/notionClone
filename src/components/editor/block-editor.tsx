@@ -22,6 +22,7 @@ interface BlockEditorProps {
   workspaceId: string;
   pageId: string;
   initialContent: VersionedPageDocument;
+  onRequestComment?: (quotedText: string) => void;
 }
 
 const quickFindCache = new Map<string, { pages: QuickFindPage[]; members: QuickFindMember[] }>();
@@ -50,7 +51,12 @@ interface PresenceUser {
   isTyping: boolean;
 }
 
-export function BlockEditor({ workspaceId, pageId, initialContent }: BlockEditorProps) {
+export function BlockEditor({
+  workspaceId,
+  pageId,
+  initialContent,
+  onRequestComment,
+}: BlockEditorProps) {
   const [saveStatus, setSaveStatus] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
   const [collabBundle, setCollabBundle] = React.useState<CollabBundle | null>(null);
   const [connectionStatus, setConnectionStatus] = React.useState<
@@ -461,7 +467,7 @@ export function BlockEditor({ workspaceId, pageId, initialContent }: BlockEditor
       <div ref={containerRef} className="relative pl-10">
         {editor && (
           <>
-            <FloatingToolbar editor={editor} />
+            <FloatingToolbar editor={editor} onCommentSelection={onRequestComment} />
             <BlockHandleOverlay editor={editor} containerRef={containerRef} />
           </>
         )}

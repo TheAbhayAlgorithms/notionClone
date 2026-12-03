@@ -288,29 +288,73 @@ model Comment {
   blockId         String?  @map("block_id") @db.Uuid
   parentCommentId String?  @map("parent_comment_id") @db.Uuid
   authorId        String?  @map("author_id") @db.Uuid
+  quotedText      String?  @map("quoted_text")
   body            Json
   resolved        Boolean  @default(false)
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
   page          Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
-  parentComment Comment?  @relation("CommentThread", fields: [parentCommentId], references: [id])
+  parentComment Comment?  @relation("CommentThread", fields: [parentCommentId], references: [id], onDelete: Cascade)
   replies       Comment[] @relation("CommentThread")
   author        User?     @relation(fields: [authorId], references: [id])
 
+  @@index([pageId, createdAt])
   @@map("comments")
 }
 
 model Notification {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  type      String?
-  payload   Json?
-  readAt    DateTime? @map("read_at") @db.Timestamptz()
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  workspaceId String?   @map("workspace_id") @db.Uuid
+  pageId      String?   @map("page_id") @db.Uuid
+  type        String?
+  payload     Json?
+  isArchived  Boolean   @default(false) @map("is_archived")
+  readAt      DateTime? @map("read_at") @db.Timestamptz()
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId, isArchived, createdAt])
   @@map("notifications")
+}
+
+model NotificationPreference {
+  userId           String   @id @map("user_id") @db.Uuid
+  instantMentions  Boolean  @default(true) @map("instant_mentions")
+  dailyDigest      Boolean  @default(true) @map("daily_digest")
+  unsubscribeToken String   @unique @map("unsubscribe_token")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("notification_preferences")
+}
+
+model Reminder {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  pageId      String    @map("page_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  remindAt    DateTime  @map("remind_at") @db.Timestamptz()
+  message     String
+  sentAt      DateTime? @map("sent_at") @db.Timestamptz()
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([sentAt, remindAt])
+  @@map("reminders")
+}
+
+model PageActivity {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  pageId      String   @map("page_id") @db.Uuid
+  actorId     String?  @map("actor_id") @db.Uuid
+  kind        String
+  summary     String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([pageId, createdAt])
+  @@map("page_activities")
 }
 
 model PagePermission {

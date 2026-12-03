@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { BlockEditor } from "@/components/editor/block-editor";
 import { RowPropertiesPanel } from "@/components/database/row-properties-panel";
+import { CommentsPanel } from "@/components/workspace/comments-panel";
 import { ShareDialog } from "@/components/workspace/share-dialog";
 import { Button } from "@/components/ui/button";
 import { useWorkspacePages } from "@/components/workspace/workspace-pages-context";
@@ -51,6 +52,7 @@ export function PageEditorShell({
     useWorkspacePages();
   const [templateSaved, setTemplateSaved] = React.useState(false);
   const [shareOpen, setShareOpen] = React.useState(false);
+  const [quotedCommentText, setQuotedCommentText] = React.useState<string | null>(null);
 
   async function handleSaveAsTemplate() {
     const res = await fetch(`/api/workspaces/${workspaceId}/templates`, {
@@ -427,6 +429,14 @@ export function PageEditorShell({
         workspaceId={workspaceId}
         pageId={initialPage.id}
         initialContent={initialContent}
+        onRequestComment={(quoted) => setQuotedCommentText(quoted)}
+      />
+
+      <CommentsPanel
+        workspaceId={workspaceId}
+        pageId={initialPage.id}
+        initialQuotedText={quotedCommentText}
+        onClearQuotedText={() => setQuotedCommentText(null)}
       />
 
       <ShareDialog
