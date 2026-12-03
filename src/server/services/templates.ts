@@ -17,6 +17,7 @@ import {
 } from "@/lib/templates";
 import { BadRequestError, NotFoundError } from "@/server/errors";
 import { requireMember } from "@/server/permissions";
+import { indexPageForSearch } from "@/server/services/search";
 
 function mapTemplate(t: {
   id: string;
@@ -352,6 +353,8 @@ export async function instantiateTemplate(
 
     return page;
   });
+
+  await indexPageForSearch(created.id);
 
   return created;
 }

@@ -13,6 +13,7 @@ import { compareFractionalPositions } from "@/lib/page-tree";
 import { BadRequestError, NotFoundError } from "@/server/errors";
 import { requireMember } from "@/server/permissions";
 import { isAllowedAvatarMime, uploadPageAssetToS3 } from "@/server/s3";
+import { indexPageForSearch } from "@/server/services/search";
 
 const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 
@@ -90,6 +91,8 @@ export async function savePageContent(
       data: { updatedAt: now },
     });
   });
+
+  await indexPageForSearch(pageId);
 
   return {
     savedAt: now.toISOString(),

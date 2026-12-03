@@ -4,7 +4,15 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Home, LayoutTemplate, LogOut, PanelLeftClose, Settings, Users } from "lucide-react";
+import {
+  Home,
+  LayoutTemplate,
+  LogOut,
+  PanelLeftClose,
+  Search,
+  Settings,
+  Users,
+} from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -98,6 +106,24 @@ export function Sidebar({ isOpen, onClose, currentWorkspace, workspaces, user }:
         <div className="flex-1 overflow-y-auto p-2 space-y-4">
           {navItems.length > 0 ? (
             <nav className="space-y-0.5" aria-label="Workspace navigation">
+              {currentWorkspace && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    document.dispatchEvent(
+                      new KeyboardEvent("keydown", { key: "k", metaKey: true })
+                    )
+                  }
+                  data-testid="sidebar-search-button"
+                  className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-sm text-sidebar-foreground/80 transition-colors hover:bg-accent/60 hover:text-accent-foreground cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Search className="h-4 w-4 shrink-0" />
+                    <span>Search</span>
+                  </span>
+                  <kbd className="rounded bg-muted px-1 py-0.5 text-[10px]">⌘K</kbd>
+                </button>
+              )}
               {navItems.map((item) => {
                 const Icon = item.icon;
                 return (

@@ -1,5 +1,5 @@
 set -e
 export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/share/pnpm:$HOME/.gemini/antigravity/bin:$PATH"
 
-pnpm exec lint-staged
+pnpm exec lint-staged --quiet
 pnpm typecheck

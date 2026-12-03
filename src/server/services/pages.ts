@@ -12,6 +12,7 @@ import {
 import { BadRequestError, NotFoundError } from "@/server/errors";
 import { requireMember } from "@/server/permissions";
 import { isAllowedAvatarMime, uploadPageCoverToS3 } from "@/server/s3";
+import { indexPageForSearch } from "@/server/services/search";
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
@@ -264,6 +265,8 @@ export async function createPage(
     },
   });
 
+  await indexPageForSearch(created.id);
+
   return {
     ...created,
     hasChildren: false,
@@ -348,6 +351,8 @@ export async function updatePage(
       ...(input.coverUrl !== undefined ? { coverUrl: input.coverUrl } : {}),
     },
   });
+
+  await indexPageForSearch(pageId);
 
   return getPage(workspaceId, pageId);
 }

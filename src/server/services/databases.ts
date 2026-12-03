@@ -26,6 +26,7 @@ import {
   syncTwoWayRelationProperty,
   type RelatedPageSummary,
 } from "@/server/services/relations";
+import { indexPageForSearch } from "@/server/services/search";
 
 export interface DbPropertyDTO {
   id: string;
@@ -198,6 +199,8 @@ export async function createDatabase(
 
     return page;
   });
+
+  await indexPageForSearch(created.id);
 
   return created;
 }
@@ -760,6 +763,8 @@ export async function updateRowProperty(
   await Promise.all(
     relatedDbIds.map((relDbId) => recomputeDatabaseComputedProperties(workspaceId, relDbId))
   );
+
+  await indexPageForSearch(rowId);
 
   return { id: rowId, propertyId, value: coerced };
 }

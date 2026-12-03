@@ -192,12 +192,37 @@ export class PostgresSearchProvider implements SearchProvider {
     const rows = await db.$queryRawUnsafe<RawSearchRow[]>(sql, ...params);
     if (rows.length === 0) return [];
 
-    // Batched breadcrumb lookup (1 query for workspace pages)
-    const allPages = await db.page.findMany({
-      where: { workspaceId: input.workspaceId, isArchived: false },
-      select: { id: true, title: true, icon: true, parentId: true, databaseId: true },
-    });
+    // Batched breadcrumb + clean snippet lookup (2 small queries for <= limit hits)
+    const hitIds = rows.map((r) => r.id);
+    const [allPages, hitBlocks] = await Promise.all([
+      db.page.findMany({
+        where: { workspaceId: input.workspaceId, isArchived: false },
+        select: { id: true, title: true, icon: true, parentId: true, databaseId: true },
+      }),
+      trimmed
+        ? db.block.findMany({
+            where: { pageId: { in: hitIds } },
+            select: { pageId: true, content: true },
+          })
+        : Promise.resolve([]),
+    ]);
     const pageMap = new Map(allPages.map((p) => [p.id, p]));
+    const blocksByPage = new Map<string, Array<{ content: unknown }>>();
+    for (const b of hitBlocks) {
+      const list = blocksByPage.get(b.pageId) ?? [];
+      list.push({ content: b.content });
+      blocksByPage.set(b.pageId, list);
+    }
+
+    const highlightText = (text: string, q: string): string => {
+      if (!q) return text.slice(0, 120);
+      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(`(${escaped})`, "ig");
+      const matchIdx = text.toLowerCase().indexOf(q.toLowerCase());
+      const start = matchIdx > 40 ? matchIdx - 40 : 0;
+      const excerpt = text.slice(start, start + 140);
+      return (start > 0 ? "..." : "") + excerpt.replace(regex, "<mark>$1</mark>");
+    };
 
     const buildBreadcrumb = (row: RawSearchRow): SearchBreadcrumbItem[] => {
       const chain: SearchBreadcrumbItem[] = [];
@@ -213,21 +238,26 @@ export class PostgresSearchProvider implements SearchProvider {
       return chain;
     };
 
-    return rows.map((r) => ({
-      id: r.id,
-      title: r.title,
-      icon: r.icon,
-      kind: r.kind,
-      databaseId: r.databaseId,
-      breadcrumb: buildBreadcrumb(r),
-      snippet: (r.snippet ?? r.title)
-        .replace(/[\{\}\"]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim(),
-      updatedAt: r.updatedAt instanceof Date ? r.updatedAt.toISOString() : String(r.updatedAt),
-      createdBy: r.createdBy,
-      score: Number(r.score ?? 0),
-    }));
+    return rows.map((r) => {
+      const plainBody = extractPlainTextFromBlocks(blocksByPage.get(r.id) ?? []);
+      const cleanSnippet = trimmed
+        ? plainBody
+          ? highlightText(plainBody, trimmed)
+          : highlightText(r.title, trimmed)
+        : (r.snippet ?? r.title);
+      return {
+        id: r.id,
+        title: r.title,
+        icon: r.icon,
+        kind: r.kind,
+        databaseId: r.databaseId,
+        breadcrumb: buildBreadcrumb(r),
+        snippet: cleanSnippet,
+        updatedAt: r.updatedAt instanceof Date ? r.updatedAt.toISOString() : String(r.updatedAt),
+        createdBy: r.createdBy,
+        score: Number(r.score ?? 0),
+      };
+    });
   }
 }
 
