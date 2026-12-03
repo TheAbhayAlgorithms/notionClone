@@ -100,10 +100,11 @@ model VerificationToken {
 }
 
 model Workspace {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name      String
-  icon      String?
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                 String
+  icon                 String?
+  versionRetentionDays Int      @default(30) @map("version_retention_days")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
   memberships Membership[]
   invites     WorkspaceInvite[]
@@ -273,12 +274,14 @@ model PageVersion {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   pageId    String   @map("page_id") @db.Uuid
   snapshot  Bytes
+  reason    String   @default("auto")
   createdBy String?  @map("created_by") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
   page    Page  @relation(fields: [pageId], references: [id], onDelete: Cascade)
   creator User? @relation(fields: [createdBy], references: [id])
 
+  @@index([pageId, createdAt])
   @@map("page_versions")
 }
 
