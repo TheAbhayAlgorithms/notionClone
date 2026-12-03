@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/server/errors";
+import { requirePageCan } from "@/server/permissions";
 import { uploadPageAsset } from "@/server/services/blocks";
 import { uuidParamSchema } from "@/server/validation/auth-workspaces";
 
@@ -10,6 +11,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     const { workspaceId, pageId } = await context.params;
     const wsId = uuidParamSchema.parse(workspaceId);
     const pid = uuidParamSchema.parse(pageId);
+    await requirePageCan(pid, "edit");
 
     const formData = await req.formData();
     const file = formData.get("file");
