@@ -60,6 +60,11 @@ export function createHocuspocusServer(port = Number(process.env.REALTIME_PORT ?
             console.error("[realtime] Failed to create active-editing version snapshot:", err);
           }
         );
+        void maybeCreateActiveEditingSnapshot(data.documentName, null, data.document).catch(
+          (err) => {
+            console.error("[realtime] Failed to create active-editing version snapshot:", err);
+          }
+        );
       });
     },
   });
