@@ -20,7 +20,7 @@ test.describe("Version history, trash & undo toast (M15)", () => {
     await page.getByTestId("create-workspace-submit").click();
     await page.waitForURL(/\/w\/[0-9a-f-]+$/);
 
-    const workspaceId = page.url().split("/w/")[1]!;
+    const workspaceId = page.url().split("/w/")[1]!.split("/")[0]!;
 
     // 1. Create a page and write initial content
     await page.getByTestId("create-root-page").click();
@@ -74,27 +74,31 @@ test.describe("Version history, trash & undo toast (M15)", () => {
       data: { title: "Tasks DB" },
     });
     expect(createDbRes.ok()).toBeTruthy();
-    const createdDb = (await createDbRes.json()) as { id: string };
+    const createdDb = (await createDbRes.json()) as { database: { id: string } };
 
     const createRowRes = await page.request.post(
-      `/api/workspaces/${workspaceId}/databases/${createdDb.id}/rows`,
+      `/api/workspaces/${workspaceId}/databases/${createdDb.database.id}/rows`,
       {
         data: { title: "Trashable Task" },
       }
     );
     expect(createRowRes.ok()).toBeTruthy();
-    const createdRow = (await createRowRes.json()) as { id: string };
+    const createdRow = (await createRowRes.json()) as { row: { id: string } };
 
     const deleteRowRes = await page.request.delete(
-      `/api/workspaces/${workspaceId}/databases/${createdDb.id}/rows/${createdRow.id}`
+      `/api/workspaces/${workspaceId}/databases/${createdDb.database.id}/rows/${createdRow.row.id}`
     );
     expect(deleteRowRes.ok()).toBeTruthy();
 
     await page.getByTestId("open-trash-button").click();
     await expect(page.getByTestId("trash-panel")).toBeVisible();
-    await expect(page.getByTestId(`trash-item-${createdRow.id}`)).toContainText("Trashable Task");
-    await expect(page.getByTestId(`trash-item-${createdRow.id}`)).toContainText("Row in Tasks DB");
-    await page.getByTestId(`trash-restore-${createdRow.id}`).click();
-    await expect(page.getByTestId(`trash-item-${createdRow.id}`)).toBeHidden();
+    await expect(page.getByTestId(`trash-item-${createdRow.row.id}`)).toContainText(
+      "Trashable Task"
+    );
+    await expect(page.getByTestId(`trash-item-${createdRow.row.id}`)).toContainText(
+      "Row in Tasks DB"
+    );
+    await page.getByTestId(`trash-restore-${createdRow.row.id}`).click();
+    await expect(page.getByTestId(`trash-item-${createdRow.row.id}`)).toBeHidden();
   });
 });
