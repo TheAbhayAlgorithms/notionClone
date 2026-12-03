@@ -63,6 +63,9 @@ test("database filters, sorts, search, and aggregates execute on server and pers
 
   const condRow = page.locator('[data-testid^="filter-condition-"]').first();
   await condRow.getByTestId("filter-property-select").selectOption({ label: "Points" });
+  await expect(
+    condRow.getByTestId("filter-operator-select").locator('option[value="gt"]')
+  ).toBeAttached();
   await condRow.getByTestId("filter-operator-select").selectOption("gt");
   await condRow.getByTestId("filter-value-input").fill("15");
 

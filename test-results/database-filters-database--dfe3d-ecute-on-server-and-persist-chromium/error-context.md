@@ -18,7 +18,11 @@ Test timeout of 30000ms exceeded.
 ```
 Error: locator.selectOption: Test timeout of 30000ms exceeded.
 Call log:
-  - waiting for locator('[data-testid^="filter-condition-"]').first().getByTestId('filter-operator-select')
+  - waiting for locator('[data-testid^="filter-condition-"]').first().getByTestId('filter-property-select')
+    - locator resolved to <select aria-label="Filter property" data-testid="filter-property-select" class="h-7 rounded border border-border bg-background px-1.5 text-xs">…</select>
+  - attempting select option action
+    - waiting for element to be visible and enabled
+  - element was detached from the DOM, retrying
 
 ```
 
@@ -40,18 +44,18 @@ Call log:
             - generic [ref=f2e20]: Search
             - generic [ref=f2e25]: ⌘K
           - link "Overview" [ref=f2e26] [cursor=pointer]:
-            - /url: /w/040421e3-b346-4983-a51f-2575b469c88f
+            - /url: /w/6e8ecd6f-7b67-41e6-a121-9d3b2f49ce0a
           - link "Templates" [ref=f2e31] [cursor=pointer]:
-            - /url: /w/040421e3-b346-4983-a51f-2575b469c88f/templates
+            - /url: /w/6e8ecd6f-7b67-41e6-a121-9d3b2f49ce0a/templates
           - link "Members" [ref=f2e37] [cursor=pointer]:
-            - /url: /w/040421e3-b346-4983-a51f-2575b469c88f/members
+            - /url: /w/6e8ecd6f-7b67-41e6-a121-9d3b2f49ce0a/members
           - link "Settings" [ref=f2e44] [cursor=pointer]:
-            - /url: /w/040421e3-b346-4983-a51f-2575b469c88f/settings
+            - /url: /w/6e8ecd6f-7b67-41e6-a121-9d3b2f49ce0a/settings
         - generic [ref=f2e49]:
           - generic [ref=f2e50]:
             - generic [ref=f2e51]: Recent
             - link "🗃️ Untitled Database" [ref=f2e53] [cursor=pointer]:
-              - /url: /w/040421e3-b346-4983-a51f-2575b469c88f/e9b6cb14-2ba8-4c70-98ae-9186c472fb0c
+              - /url: /w/6e8ecd6f-7b67-41e6-a121-9d3b2f49ce0a/618c489e-09e2-4dc5-8f98-af468258351e
               - generic [ref=f2e54]: 🗃️
               - generic [ref=f2e55]: Untitled Database
           - generic [ref=f2e56]:
@@ -73,8 +77,8 @@ Call log:
           - button "Trash" [ref=f2e87] [cursor=pointer]
       - generic [ref=f2e91]:
         - generic [ref=f2e92]:
-          - generic "filters-1796317846743-6744@example.com" [ref=f2e93]: F
-          - paragraph [ref=f2e95]: filters-1796317846743-6744@example.com
+          - generic "filters-1796317939414-3741@example.com" [ref=f2e93]: F
+          - paragraph [ref=f2e95]: filters-1796317939414-3741@example.com
         - button "Sign out" [ref=f2e96] [cursor=pointer]
     - generic [ref=f2e100]:
       - banner [ref=f2e101]:
@@ -151,21 +155,21 @@ Call log:
                   - spinbutton "Empty" [ref=f2e234]: "10"
                   - generic [ref=f2e235]:
                     - link "Open row page" [ref=f2e236] [cursor=pointer]:
-                      - /url: /w/040421e3-b346-4983-a51f-2575b469c88f/7828b3a2-688e-4f31-9574-24c414da5e68
+                      - /url: /w/6e8ecd6f-7b67-41e6-a121-9d3b2f49ce0a/2333f4bf-45bb-40e3-a7ca-e5f53948c949
                     - button "Delete row" [ref=f2e240] [cursor=pointer]
                 - generic [ref=f2e244]:
                   - textbox "Untitled" [ref=f2e246]: Beta
                   - spinbutton "Empty" [ref=f2e249]: "30"
                   - generic [ref=f2e250]:
                     - link "Open row page" [ref=f2e251] [cursor=pointer]:
-                      - /url: /w/040421e3-b346-4983-a51f-2575b469c88f/455ccd3b-3e78-4327-9a67-4e20d45e7366
+                      - /url: /w/6e8ecd6f-7b67-41e6-a121-9d3b2f49ce0a/20c6cc65-e397-44a1-9cc3-4669174c9ec9
                     - button "Delete row" [ref=f2e255] [cursor=pointer]
                 - generic [ref=f2e259]:
                   - textbox "Untitled" [ref=f2e261]: Gamma
                   - spinbutton "Empty" [ref=f2e264]: "20"
                   - generic [ref=f2e265]:
                     - link "Open row page" [ref=f2e266] [cursor=pointer]:
-                      - /url: /w/040421e3-b346-4983-a51f-2575b469c88f/4760a6c9-cc8a-4671-af76-6bce8965d5b8
+                      - /url: /w/6e8ecd6f-7b67-41e6-a121-9d3b2f49ce0a/269289bd-3e3d-4287-aab4-aa4c6f087573
                     - button "Delete row" [ref=f2e270] [cursor=pointer]
               - generic [ref=f2e274]:
                 - generic [ref=f2e275]:
@@ -254,43 +258,46 @@ Call log:
   62  |   await page.getByTestId("add-filter-condition-button").click();
   63  | 
   64  |   const condRow = page.locator('[data-testid^="filter-condition-"]').first();
-  65  |   await condRow.getByTestId("filter-property-select").selectOption({ label: "Points" });
-> 66  |   await condRow.getByTestId("filter-operator-select").selectOption("gt");
+> 65  |   await condRow.getByTestId("filter-property-select").selectOption({ label: "Points" });
       |                                                       ^ Error: locator.selectOption: Test timeout of 30000ms exceeded.
-  67  |   await condRow.getByTestId("filter-value-input").fill("15");
-  68  | 
-  69  |   await expect(page.getByTestId("view-total-count")).toHaveText("2 rows");
-  70  |   await expect(page.locator('[data-testid^="table-row-"]')).toHaveCount(2);
+  66  |   await expect(
+  67  |     condRow.getByTestId("filter-operator-select").locator('option[value="gt"]')
+  68  |   ).toBeAttached();
+  69  |   await condRow.getByTestId("filter-operator-select").selectOption("gt");
+  70  |   await condRow.getByTestId("filter-value-input").fill("15");
   71  | 
-  72  |   // Close filter popover
-  73  |   await page.getByTestId("view-filter-button").click();
+  72  |   await expect(page.getByTestId("view-total-count")).toHaveText("2 rows");
+  73  |   await expect(page.locator('[data-testid^="table-row-"]')).toHaveCount(2);
   74  | 
-  75  |   // 5. Sort: Points Descending -> Beta (30) first, Gamma (20) second
-  76  |   await page.getByTestId("view-sort-button").click();
-  77  |   await page.getByTestId("add-sort-rule-button").click();
-  78  |   await page.getByTestId("sort-property-select").selectOption({ label: "Points" });
-  79  |   await page.getByTestId("sort-direction-select").selectOption("desc");
-  80  |   await page.getByTestId("view-sort-button").click();
-  81  | 
-  82  |   const firstRowTitle = page
-  83  |     .locator('[data-testid^="table-row-"]')
-  84  |     .first()
-  85  |     .locator('input[type="text"], input:not([type])')
-  86  |     .first();
-  87  |   await expect(firstRowTitle).toHaveValue("Beta");
-  88  | 
-  89  |   // 6. Aggregate footer: Points Sum = 50
-  90  |   await page.getByTestId("aggregate-select-Points").selectOption("sum");
-  91  |   await expect(page.getByTestId("aggregate-value-Points")).toHaveText("50");
-  92  | 
-  93  |   // 7. Reload page and verify persisted filter, sort, and aggregate
-  94  |   await page.reload();
-  95  |   await expect(page.getByTestId("app-main").getByTestId("view-total-count")).toHaveText("2 rows");
-  96  |   await expect(page.getByTestId("app-main").getByTestId("aggregate-value-Points")).toHaveText("50");
-  97  | 
-  98  |   // 8. In-view search for "Gamma" -> 1 row
-  99  |   await page.getByTestId("app-main").getByTestId("view-search-input").fill("Gamma");
-  100 |   await expect(page.getByTestId("app-main").getByTestId("view-total-count")).toHaveText("1 rows");
-  101 | });
-  102 | 
+  75  |   // Close filter popover
+  76  |   await page.getByTestId("view-filter-button").click();
+  77  | 
+  78  |   // 5. Sort: Points Descending -> Beta (30) first, Gamma (20) second
+  79  |   await page.getByTestId("view-sort-button").click();
+  80  |   await page.getByTestId("add-sort-rule-button").click();
+  81  |   await page.getByTestId("sort-property-select").selectOption({ label: "Points" });
+  82  |   await page.getByTestId("sort-direction-select").selectOption("desc");
+  83  |   await page.getByTestId("view-sort-button").click();
+  84  | 
+  85  |   const firstRowTitle = page
+  86  |     .locator('[data-testid^="table-row-"]')
+  87  |     .first()
+  88  |     .locator('input[type="text"], input:not([type])')
+  89  |     .first();
+  90  |   await expect(firstRowTitle).toHaveValue("Beta");
+  91  | 
+  92  |   // 6. Aggregate footer: Points Sum = 50
+  93  |   await page.getByTestId("aggregate-select-Points").selectOption("sum");
+  94  |   await expect(page.getByTestId("aggregate-value-Points")).toHaveText("50");
+  95  | 
+  96  |   // 7. Reload page and verify persisted filter, sort, and aggregate
+  97  |   await page.reload();
+  98  |   await expect(page.getByTestId("app-main").getByTestId("view-total-count")).toHaveText("2 rows");
+  99  |   await expect(page.getByTestId("app-main").getByTestId("aggregate-value-Points")).toHaveText("50");
+  100 | 
+  101 |   // 8. In-view search for "Gamma" -> 1 row
+  102 |   await page.getByTestId("app-main").getByTestId("view-search-input").fill("Gamma");
+  103 |   await expect(page.getByTestId("app-main").getByTestId("view-total-count")).toHaveText("1 rows");
+  104 | });
+  105 | 
 ```

@@ -83,10 +83,12 @@ export function useRowQuery(
   const [totalCount, setTotalCount] = React.useState<number>(initialDatabase?.rows.length ?? 0);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [queryLoading, setQueryLoading] = React.useState(false);
+  const lastLocalMutationAtRef = React.useRef<number>(0);
 
   const canEditView = database ? database.currentUserRole !== "guest" : true;
 
   const reloadDatabase = React.useCallback(async () => {
+    lastLocalMutationAtRef.current = Date.now();
     const res = await fetch(`/api/workspaces/${workspaceId}/databases/${databaseId}`);
     if (res.ok) {
       const data = (await res.json()) as { database: DatabaseDetailDTO };
@@ -387,6 +389,7 @@ export function useRowQuery(
     if (typeof EventSource !== "undefined") {
       es = new EventSource(`/api/workspaces/${workspaceId}/databases/${databaseId}/events`);
       es.onmessage = () => {
+        if (Date.now() - lastLocalMutationAtRef.current < 1500) return;
         void reloadDatabase();
       };
     }
