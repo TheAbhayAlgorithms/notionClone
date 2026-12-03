@@ -54,7 +54,7 @@ test("database filters, sorts, search, and aggregates execute on server and pers
 
     const numInput = rowEl.locator('input[type="number"]').first();
     await numInput.fill(item.points);
-    await numInput.press("Enter");
+    await numInput.blur();
   }
 
   // 4. Filter: Points > 15 -> should show Beta (30) and Gamma (20), hiding Alpha (10)
