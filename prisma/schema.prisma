@@ -155,8 +155,9 @@ model Page {
   coverUrl   String?                  @map("cover_url")
   properties Json                     @default("{}")
   position   String
-  isArchived Boolean                  @default(false) @map("is_archived")
-  archivedAt DateTime?                @map("archived_at") @db.Timestamptz()
+  isArchived   Boolean                  @default(false) @map("is_archived")
+  isRestricted Boolean                  @default(false) @map("is_restricted")
+  archivedAt   DateTime?                @map("archived_at") @db.Timestamptz()
   createdBy  String?                  @map("created_by") @db.Uuid
   createdAt  DateTime                 @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt  DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
@@ -325,15 +326,36 @@ model PagePermission {
 }
 
 model ShareLink {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  pageId    String    @map("page_id") @db.Uuid
-  token     String    @unique
-  level     String?
-  expiresAt DateTime? @map("expires_at") @db.Timestamptz()
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pageId           String    @map("page_id") @db.Uuid
+  token            String    @unique
+  level            String?
+  isActive         Boolean   @default(true) @map("is_active")
+  allowDuplicate   Boolean   @default(false) @map("allow_duplicate")
+  allowSearchIndex Boolean   @default(false) @map("allow_search_index")
+  expiresAt        DateTime? @map("expires_at") @db.Timestamptz()
+  createdBy        String?   @map("created_by") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz()
 
   page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
 
   @@map("share_links")
+}
+
+model PermissionAuditLog {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId  String   @map("workspace_id") @db.Uuid
+  pageId       String   @map("page_id") @db.Uuid
+  actorId      String   @map("actor_id") @db.Uuid
+  action       String
+  targetEmail  String?  @map("target_email")
+  targetUserId String?  @map("target_user_id") @db.Uuid
+  details      Json     @default("{}")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([pageId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@map("permission_audit_logs")
 }
 
 model File {
