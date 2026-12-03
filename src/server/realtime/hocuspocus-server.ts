@@ -11,8 +11,8 @@ import {
 export function createHocuspocusServer(port = Number(process.env.REALTIME_PORT ?? 1234)) {
   return new Server({
     port,
-    debounce: 600,
-    maxDebounce: 3000,
+    debounce: 250,
+    maxDebounce: 1500,
     async onAuthenticate(data) {
       const pageId = data.documentName;
       const token = data.token;

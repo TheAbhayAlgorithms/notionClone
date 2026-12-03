@@ -67,10 +67,11 @@ test("slash insert, @ mention, [[ page link backlink, Cmd+K navigation, and Cmd+
   await page.keyboard.press("Enter");
   await expect(editorBody.getByTestId(`page-link-${targetId}`)).toBeVisible();
 
-  // Wait for block content auto-save
+  // Wait for block content auto-save (including Hocuspocus debounce derivation)
   await expect(notesEditor.getByTestId("editor-save-status")).toHaveText("Saved", {
     timeout: 10000,
   });
+  await page.waitForTimeout(500);
 
   // 6. Command palette (Cmd/Ctrl+K) jump to Target Page and verify backlink
   const mod = process.platform === "darwin" ? "Meta" : "Control";
