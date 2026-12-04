@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ChevronRight,
   Copy,
+  Download,
   History,
   ImageIcon,
   LayoutTemplate,
@@ -55,6 +56,7 @@ export function PageEditorShell({
   const [templateSaved, setTemplateSaved] = React.useState(false);
   const [shareOpen, setShareOpen] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = React.useState(false);
   const [restoredContent, setRestoredContent] = React.useState<{
     key: number;
     doc: TipTapDocument;
@@ -211,6 +213,36 @@ export function PageEditorShell({
               {saveState === "saving" ? "Saving..." : "Saved"}
             </span>
           )}
+          <div className="relative">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setExportMenuOpen((prev) => !prev)}
+              data-testid="page-export-button"
+            >
+              <Download className="h-4 w-4 text-muted-foreground" />
+              Export
+            </Button>
+            {exportMenuOpen && (
+              <div
+                data-testid="page-export-menu"
+                className="absolute right-0 top-full z-40 mt-1 w-40 rounded-md border border-border bg-background p-1 shadow-lg"
+              >
+                {(["markdown", "html", "pdf", "json"] as const).map((fmt) => (
+                  <a
+                    key={fmt}
+                    href={`/api/workspaces/${workspaceId}/pages/${initialPage.id}/export?format=${fmt}`}
+                    data-testid={`export-page-${fmt}`}
+                    onClick={() => setExportMenuOpen(false)}
+                    className="block rounded px-2.5 py-1.5 text-xs hover:bg-accent"
+                  >
+                    Export as {fmt.toUpperCase()}
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
           <Button
             type="button"
             variant="ghost"

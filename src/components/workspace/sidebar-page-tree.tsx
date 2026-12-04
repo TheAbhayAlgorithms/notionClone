@@ -20,6 +20,7 @@ import {
   ChevronRight,
   Database,
   FileText,
+  FolderUp,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -28,6 +29,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ImportExportDialog } from "@/components/workspace/import-export-dialog";
 import { TrashPanel } from "@/components/workspace/trash-panel";
 import { useWorkspacePages } from "@/components/workspace/workspace-pages-context";
 import { cn } from "@/lib/utils";
@@ -329,6 +331,7 @@ export function SidebarPageTree() {
   } = useWorkspacePages();
 
   const [trashOpen, setTrashOpen] = React.useState(false);
+  const [importExportOpen, setImportExportOpen] = React.useState(false);
   const [activeDragPage, setActiveDragPage] = React.useState<PageTreeNode | null>(null);
 
   const sensors = useSensors(
@@ -535,7 +538,18 @@ export function SidebarPageTree() {
         </DndContext>
       </div>
 
-      <div className="pt-1">
+      <div className="space-y-0.5 pt-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start text-muted-foreground"
+          data-testid="open-import-export-button"
+          onClick={() => setImportExportOpen(true)}
+        >
+          <FolderUp className="h-4 w-4" />
+          Import &amp; Export
+        </Button>
         <Button
           type="button"
           variant="ghost"
@@ -550,6 +564,11 @@ export function SidebarPageTree() {
       </div>
 
       <TrashPanel open={trashOpen} onClose={() => setTrashOpen(false)} />
+      <ImportExportDialog
+        open={importExportOpen}
+        onClose={() => setImportExportOpen(false)}
+        workspaceId={workspaceId}
+      />
     </div>
   );
 }
