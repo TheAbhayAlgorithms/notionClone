@@ -12,84 +12,26 @@
 # Error details
 
 ```
-Error: expect(locator).toBeVisible() failed
+Error: expect(received).toBe(expected) // Object.is equality
 
-Locator: getByTestId('block-image')
-Expected: visible
-Timeout: 5000ms
-Error: element(s) not found
-
-Call log:
-  - Expect "toBeVisible" getByTestId('block-image') with timeout 5000ms
-  - waiting for getByTestId('block-image')
-
+Expected: true
+Received: false
 ```
 
+# Page snapshot
+
 ```yaml
-- complementary "Workspace sidebar":
-  - button "📝 Editor Space"
-  - button "Collapse sidebar"
-  - navigation "Workspace navigation":
-    - button "Search ⌘K"
-    - link "Overview":
-      - /url: /w/5f71056b-a365-4f57-a242-038dd48fb122
-    - link "Templates":
-      - /url: /w/5f71056b-a365-4f57-a242-038dd48fb122/templates
-    - link "Members":
-      - /url: /w/5f71056b-a365-4f57-a242-038dd48fb122/members
-    - link "Settings":
-      - /url: /w/5f71056b-a365-4f57-a242-038dd48fb122/settings
-  - text: Recent
-  - link "📄 Untitled":
-    - /url: /w/5f71056b-a365-4f57-a242-038dd48fb122/0cd6e932-85c7-4e76-81bd-ef33e8f4ba1e
-  - text: Pages
-  - button "New database"
-  - button "New page"
-  - button "Expand page"
-  - button "📄 Untitled"
-  - button "Add child page to Untitled"
-  - button "Actions for Untitled"
-  - text: Drop here to move to root
-  - status
-  - button "Trash"
-  - text: E
-  - paragraph: editor-1796319476925-910@example.com
-  - button "Sign out"
-- banner:
-  - text: 📝 Editor Space
-  - button "Search ⌘K"
-  - button "Keyboard shortcuts"
-  - button "Notifications inbox"
-  - button "Toggle theme"
-- main:
-  - navigation "Breadcrumbs":
-    - link "Workspace":
-      - /url: /w/5f71056b-a365-4f57-a242-038dd48fb122
-    - text: Untitled
-  - button "History"
-  - button "Share"
-  - button "Save as template"
-  - button "Duplicate"
-  - button "Favorite"
-  - button "Move page to Trash"
-  - button "Add icon"
-  - button "Add cover"
-  - textbox "Page title":
-    - /placeholder: Untitled
-    - text: Untitled
-  - button "Undo" [disabled]
-  - button "Redo" [disabled]
-  - text: Add image E Connected Saved
-  - textbox:
-    - paragraph: Type '/' for commands, '@' to mention, or '[[' to link a page...
-  - button "Comments (0)"
-  - button "Updates (0)"
-  - button "Remind me"
-  - textbox "Add a comment... (use @ below to mention someone)"
-  - button "Comment"
-  - text: "Mention:"
-  - button "@editor-1796319476925-910@example.com"
-- alert: 📝Editor Space
+- generic [active] [ref=e1]:
+  - generic [ref=e3]:
+    - generic [ref=e4]:
+      - heading "Check your email" [level=3] [ref=e9]
+      - paragraph [ref=e10]:
+        - text: We sent a magic link to
+        - strong [ref=e11]: editor-1796355633602-4177@example.com
+        - text: . Click the link to sign in.
+    - button "Use a different email" [ref=e13] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=e19] [cursor=pointer]
+  - alert [ref=e23]
 ```
 
 # Test source
@@ -108,7 +50,8 @@ Call log:
   11 |   await expect(page.getByTestId("magic-link-sent")).toBeVisible();
   12 | 
   13 |   const res = await page.request.get(`/api/dev/magic-link?email=${encodeURIComponent(email)}`);
-  14 |   expect(res.ok()).toBe(true);
+> 14 |   expect(res.ok()).toBe(true);
+     |                    ^ Error: expect(received).toBe(expected) // Object.is equality
   15 |   const { url } = (await res.json()) as { url: string };
   16 |   await page.goto(url);
   17 | 
@@ -158,8 +101,7 @@ Call log:
   61 |     }),
   62 |   ]);
   63 |   expect(uploadRes.ok()).toBe(true);
-> 64 |   await expect(page.getByTestId("block-image")).toBeVisible();
-     |                                                 ^ Error: expect(locator).toBeVisible() failed
+  64 |   await expect(page.getByTestId("block-image")).toBeVisible();
   65 | 
   66 |   // Wait for debounced 800ms auto-save to persist to blocks table
   67 |   await expect(page.getByTestId("editor-save-status")).toHaveText("Saved", { timeout: 10000 });

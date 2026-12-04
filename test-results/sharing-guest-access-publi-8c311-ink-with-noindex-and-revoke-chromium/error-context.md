@@ -12,38 +12,26 @@
 # Error details
 
 ```
-Error: expect(page).toHaveURL(expected) failed
+Error: expect(received).toBe(expected) // Object.is equality
 
-Expected pattern: /\/w\/[0-9a-f-]+$/
-Received string:  "http://localhost:3100/onboarding"
-Timeout: 5000ms
-
-Call log:
-  - Expect "toHaveURL" with timeout 5000ms
-    14 × locator resolved to <html lang="en" class="geist_a71539c9-module__T19VSG__variable geist_mono_8d43a2aa-module__8Li5zG__variable h-full antialiased light">…</html>
-       - unexpected value "http://localhost:3100/onboarding"
-
+Expected: true
+Received: false
 ```
 
+# Page snapshot
+
 ```yaml
-- heading "Welcome, guest-1796319512368-5712@example.com!" [level=3]
-- paragraph: Create your personal workspace to get started.
-- text: Icon
-- radiogroup "Workspace icon":
-  - radio "Select icon 📝" [checked]: 📝
-  - radio "Select icon 🚀": 🚀
-  - radio "Select icon 📚": 📚
-  - radio "Select icon 🧠": 🧠
-  - radio "Select icon ⚡": ⚡
-  - radio "Select icon 🌿": 🌿
-  - radio "Select icon 🏢": 🏢
-  - radio "Select icon ✨": ✨
-- text: Workspace name
-- textbox "Workspace name":
-  - /placeholder: Personal Workspace
-  - text: Sharing Space
-- button "Create Workspace"
-- alert
+- generic [active] [ref=e1]:
+  - generic [ref=e3]:
+    - generic [ref=e4]:
+      - heading "Check your email" [level=3] [ref=e9]
+      - paragraph [ref=e10]:
+        - text: We sent a magic link to
+        - strong [ref=e11]: guest-1796355638850-7936@example.com
+        - text: . Click the link to sign in.
+    - button "Use a different email" [ref=e13] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=e19] [cursor=pointer]
+  - alert [ref=e23]
 ```
 
 # Test source
@@ -58,15 +46,15 @@ Call log:
   7   |   await expect(page.getByTestId("magic-link-sent")).toBeVisible();
   8   | 
   9   |   const res = await page.request.get(`/api/dev/magic-link?email=${encodeURIComponent(email)}`);
-  10  |   expect(res.ok()).toBe(true);
+> 10  |   expect(res.ok()).toBe(true);
+      |                    ^ Error: expect(received).toBe(expected) // Object.is equality
   11  |   const { url } = (await res.json()) as { url: string };
   12  |   await page.goto(url);
   13  | 
   14  |   await expect(page).toHaveURL(/\/onboarding$/);
   15  |   await page.getByTestId("workspace-name-input").fill("Sharing Space");
   16  |   await page.getByTestId("create-workspace-submit").click();
-> 17  |   await expect(page).toHaveURL(/\/w\/[0-9a-f-]+$/);
-      |                      ^ Error: expect(page).toHaveURL(expected) failed
+  17  |   await expect(page).toHaveURL(/\/w\/[0-9a-f-]+$/);
   18  | }
   19  | 
   20  | async function signInExistingUser(page: Page, email: string) {
