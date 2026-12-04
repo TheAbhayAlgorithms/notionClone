@@ -118,6 +118,19 @@ export async function uploadPageAssetToS3(
   return key;
 }
 
+export async function uploadTransferArtifactToS3(
+  workspaceId: string,
+  jobId: string,
+  fileName: string,
+  buffer: Buffer,
+  mimeType: string
+): Promise<string> {
+  const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const key = `transfers/${workspaceId}/${jobId}/${safeName}`;
+  await putObjectWithDevFallback(key, buffer, mimeType);
+  return key;
+}
+
 export async function getObjectFromS3(key: string): Promise<{
   body: Uint8Array;
   contentType: string;

@@ -109,8 +109,9 @@ model Workspace {
   memberships Membership[]
   invites     WorkspaceInvite[]
   pages       Page[]
-  files       File[]
-  templates   Template[]
+  files        File[]
+  templates    Template[]
+  transferJobs TransferJob[]
 
   @@map("workspaces")
 }
@@ -447,4 +448,28 @@ model Template {
   @@index([databaseId])
   @@index([repeatInterval, nextRunAt])
   @@map("templates")
+}
+
+model TransferJob {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId  String   @map("workspace_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  direction    String   // "export" | "import"
+  format       String   // "markdown" | "html" | "pdf" | "json" | "csv" | "notion_zip"
+  status       String   @default("queued") // "queued" | "running" | "completed" | "failed"
+  progress     Int      @default(0)
+  totalItems   Int      @default(0) @map("total_items")
+  processed    Int      @default(0)
+  storageKey   String?  @map("storage_key")
+  fileName     String?  @map("file_name")
+  mimeType     String?  @map("mime_type")
+  errors       Json     @default("[]")
+  resultMeta   Json     @default("{}") @map("result_meta")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@map("transfer_jobs")
 }
