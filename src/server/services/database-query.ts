@@ -35,9 +35,12 @@ export interface QueryDatabaseRowsResult {
 export async function queryDatabaseRows(
   workspaceId: string,
   databaseId: string,
-  input: QueryDatabaseRowsInput
+  input: QueryDatabaseRowsInput,
+  actorUserId?: string
 ): Promise<QueryDatabaseRowsResult> {
-  const member = await requireMember(workspaceId, MembershipRole.guest);
+  const currentUserId = actorUserId
+    ? actorUserId
+    : (await requireMember(workspaceId, MembershipRole.guest)).userId;
 
   const database = await db.page.findFirst({
     where: { id: databaseId, workspaceId, kind: PageKind.database, isArchived: false },
@@ -66,7 +69,7 @@ export async function queryDatabaseRows(
   const built = buildDatabaseRowsQuery({
     workspaceId,
     databaseId,
-    currentUserId: member.userId,
+    currentUserId,
     properties,
     filters: input.filters,
     sorts: input.sorts,
