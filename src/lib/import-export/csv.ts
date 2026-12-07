@@ -129,12 +129,13 @@ export function* iterateMappedCsvRows(
       }
 
       const coerced = coerceValue(map.type, input);
-      if (coerced) {
-        properties[propId] = coerced;
-      } else if (cleaned !== undefined && cleaned !== null && String(cleaned).length > 0) {
+      const hasInput = cleaned !== undefined && cleaned !== null && String(cleaned).length > 0;
+      if (coerced.value === null && hasInput) {
         warnings.push(
           `Could not coerce "${String(cleaned)}" into ${map.type} for "${map.propertyName}"`
         );
+      } else {
+        properties[propId] = coerced;
       }
     }
 
