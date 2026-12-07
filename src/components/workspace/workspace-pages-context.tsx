@@ -3,6 +3,7 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { UndoToast, type UndoToastItem } from "@/components/workspace/undo-toast";
+import { cachePageTree, enqueueOfflineMutation } from "@/lib/offline/sync-queue";
 import { computeMovePosition, wouldCreateCycle } from "@/lib/page-tree";
 import type { PageTreeNode, TrashPageItem } from "@/server/services/pages";
 
@@ -365,6 +366,14 @@ export function WorkspacePagesProvider({
       }
 
       try {
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          await enqueueOfflineMutation({
+            url: `/api/workspaces/${workspaceId}/pages/${pageId}`,
+            method: "PATCH",
+            body: patch,
+          });
+          return true;
+        }
         const res = await fetch(`/api/workspaces/${workspaceId}/pages/${pageId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -698,6 +707,10 @@ export function WorkspacePagesProvider({
     },
     [workspaceId, trash]
   );
+
+  React.useEffect(() => {
+    void cachePageTree(workspaceId, childrenByParent);
+  }, [workspaceId, childrenByParent]);
 
   const value = React.useMemo<WorkspacePagesContextValue>(
     () => ({

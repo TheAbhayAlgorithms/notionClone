@@ -30,6 +30,9 @@ test("creates heading, bullet list, to-do, and image in block editor and persist
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
   await signUpAndCreatePage(page, `editor-${suffix}@example.com`);
 
+  await expect(page.getByTestId("collab-connection-status")).toHaveText("Connected", {
+    timeout: 10000,
+  });
   const editorContent = page.getByTestId("block-editor-content");
   await editorContent.click();
 

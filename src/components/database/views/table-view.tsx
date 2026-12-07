@@ -275,9 +275,44 @@ export function TableView({ rowQuery, view }: TableViewProps) {
         </div>
       </div>
 
+      {/* Mobile Card List on narrow screens */}
+      <div data-testid="mobile-table-card-list" className="space-y-2 md:hidden">
+        {rows.map((row) => (
+          <div
+            key={row.id}
+            data-testid={`mobile-table-card-${row.id}`}
+            className="rounded-lg border border-border bg-background p-3 space-y-1.5"
+          >
+            <div className="text-sm font-medium">{row.title || "Untitled"}</div>
+            <div className="space-y-1 text-xs text-muted-foreground">
+              {visibleProperties
+                .filter((p) => p.type !== "title")
+                .slice(0, 4)
+                .map((prop) => {
+                  const raw = row.properties[prop.id]?.value;
+                  const display =
+                    raw === null || raw === undefined
+                      ? "—"
+                      : Array.isArray(raw)
+                        ? raw.join(", ")
+                        : typeof raw === "object"
+                          ? JSON.stringify(raw)
+                          : String(raw);
+                  return (
+                    <div key={prop.id} className="flex items-center justify-between gap-2">
+                      <span className="truncate">{prop.name}</span>
+                      <span className="truncate font-medium text-foreground">{display}</span>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        ))}
+      </div>
+
       <div
         ref={scrollContainerRef}
-        className="overflow-auto rounded-lg border border-border"
+        className="hidden overflow-auto rounded-lg border border-border md:block"
         style={{ maxHeight: "540px" }}
       >
         <div className="min-w-max">

@@ -236,7 +236,10 @@ export function BoardView({ rowQuery, view }: BoardViewProps) {
         onDragEnd={handleDragEnd}
         onDragCancel={() => setDraggingRow(null)}
       >
-        <div className="flex gap-3 overflow-x-auto pb-2">
+        <div
+          data-testid="board-columns-scroll"
+          className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 md:snap-none"
+        >
           {groups.map((group) => (
             <BoardColumn
               key={group.key}

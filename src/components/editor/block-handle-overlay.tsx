@@ -114,8 +114,39 @@ export function BlockHandleOverlay({ editor, containerRef }: BlockHandleOverlayP
       }
     }
 
+    function handleTouchStart(e: TouchEvent) {
+      if (menuOpen || insertOpen || draggingFromPos !== null) return;
+      const touch = e.touches[0];
+      if (!touch || !container) return;
+      const containerRect = container.getBoundingClientRect();
+      const blocks = resolveTopLevelBlocks(editor, container);
+      const match = blocks.find(
+        (b) => touch.clientY >= b.rect.top - 4 && touch.clientY <= b.rect.bottom + 4
+      );
+      if (!match) return;
+      const timer = window.setTimeout(() => {
+        setHovered({
+          pos: match.pos,
+          top: match.rect.top - containerRect.top,
+        });
+        setMenuOpen(true);
+      }, 500);
+
+      const cancel = () => {
+        window.clearTimeout(timer);
+        container.removeEventListener("touchend", cancel);
+        container.removeEventListener("touchmove", cancel);
+      };
+      container.addEventListener("touchend", cancel, { once: true });
+      container.addEventListener("touchmove", cancel, { once: true });
+    }
+
     container.addEventListener("mousemove", handleMouseMove);
-    return () => container.removeEventListener("mousemove", handleMouseMove);
+    container.addEventListener("touchstart", handleTouchStart, { passive: true });
+    return () => {
+      container.removeEventListener("mousemove", handleMouseMove);
+      container.removeEventListener("touchstart", handleTouchStart);
+    };
   }, [editor, containerRef, menuOpen, insertOpen, draggingFromPos]);
 
   React.useEffect(() => {
@@ -233,7 +264,7 @@ export function BlockHandleOverlay({ editor, containerRef }: BlockHandleOverlayP
               setInsertOpen((prev) => !prev);
               setMenuOpen(false);
             }}
-            className="flex h-6 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+            className="flex min-h-[32px] min-w-[28px] items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer md:h-6 md:min-h-0 md:w-5 md:min-w-0"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -243,7 +274,7 @@ export function BlockHandleOverlay({ editor, containerRef }: BlockHandleOverlayP
             aria-label="Block menu or drag to reorder"
             data-testid="block-drag-handle"
             onPointerDown={startPointerDrag}
-            className="flex h-6 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground cursor-grab active:cursor-grabbing"
+            className="flex min-h-[32px] min-w-[28px] items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground cursor-grab active:cursor-grabbing md:h-6 md:min-h-0 md:w-5 md:min-w-0"
           >
             <GripVertical className="h-3.5 w-3.5" />
           </button>

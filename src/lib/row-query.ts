@@ -3,6 +3,7 @@
 import * as React from "react";
 import { SELECT_COLORS, type PropertyType, type SelectOption } from "@/lib/database-properties";
 import type { DbViewConfig, DbViewDTO, DbViewType } from "@/lib/database-views";
+import { cacheDatabase, getCachedDatabase } from "@/lib/offline/sync-queue";
 import type {
   DatabaseDetailDTO,
   DbMemberDTO,
@@ -111,6 +112,14 @@ export function useRowQuery(
         if (!cancelled) {
           setDatabase(data.database);
           setActiveViewId((prev) => prev ?? data.database.views[0]?.id ?? null);
+          void cacheDatabase(databaseId, data.database);
+        }
+      })
+      .catch(async () => {
+        const cached = await getCachedDatabase<DatabaseDetailDTO>(databaseId);
+        if (!cancelled && cached) {
+          setDatabase(cached);
+          setActiveViewId((prev) => prev ?? cached.views[0]?.id ?? null);
         }
       })
       .finally(() => {
