@@ -42,6 +42,18 @@ export class ConflictError extends AppError {
 }
 
 export function handleApiError(error: unknown): NextResponse {
+  const digest =
+    error && typeof error === "object" && "digest" in error
+      ? String((error as { digest?: unknown }).digest)
+      : "";
+  if (
+    digest === "NEXT_PRERENDER_INTERRUPTED" ||
+    digest === "HANGING_PROMISE_REJECTION" ||
+    digest === "DYNAMIC_SERVER_USAGE"
+  ) {
+    throw error;
+  }
+
   if (error instanceof ZodError) {
     return NextResponse.json(
       {
