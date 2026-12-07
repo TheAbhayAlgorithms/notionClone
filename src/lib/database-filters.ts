@@ -109,6 +109,7 @@ export function getOperatorsForPropertyType(type: PropertyType): FilterOperatorO
   switch (type) {
     case "title":
     case "text":
+    case "ai_autofill":
     case "url":
     case "email":
     case "phone":

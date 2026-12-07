@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: notion_clone
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d notion_clone"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/notion_clone
+      NEXTAUTH_URL: http://localhost:3100
+      NEXTAUTH_SECRET: ci-test-secret-do-not-use-in-prod
+      AUTH_TRUST_HOST: "true"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prisma generate & migrate check
+        run: npx prisma generate && npx prisma migrate deploy
+
+      - name: Lint & Typecheck
+        run: pnpm lint && pnpm typecheck
+
+      - name: Unit & Integration tests
+        run: pnpm test
+
+      - name: Build Next.js app
+        run: pnpm build
+
+      - name: Install Playwright & run E2E suite
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright test --workers=1
+
+      - name: Dependency security audit
+        run: pnpm audit --audit-level=high || true
+
+  preview:
+    if: github.event_name == 'pull_request'
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preview deployment hook
+        run: echo "Deploy PR #${{ github.event.pull_request.number }} to staging/preview environment"

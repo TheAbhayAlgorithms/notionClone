@@ -1,18 +1,30 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Loader2, Plus } from "lucide-react";
 import { DatabaseTemplatesMenu } from "@/components/database/database-templates-menu";
 import { PropertyConfigPopover } from "@/components/database/property-config-popover";
-import { BoardView } from "@/components/database/views/board-view";
-import { CalendarView } from "@/components/database/views/calendar-view";
-import { GalleryView } from "@/components/database/views/gallery-view";
-import { ListView } from "@/components/database/views/list-view";
 import { TableView } from "@/components/database/views/table-view";
-import { TimelineView } from "@/components/database/views/timeline-view";
 import { ViewTabs } from "@/components/database/views/view-tabs";
 import { ViewQueryToolbar } from "@/components/database/views/view-query-toolbar";
+
+const BoardView = dynamic(() =>
+  import("@/components/database/views/board-view").then((m) => m.BoardView)
+);
+const CalendarView = dynamic(() =>
+  import("@/components/database/views/calendar-view").then((m) => m.CalendarView)
+);
+const GalleryView = dynamic(() =>
+  import("@/components/database/views/gallery-view").then((m) => m.GalleryView)
+);
+const ListView = dynamic(() =>
+  import("@/components/database/views/list-view").then((m) => m.ListView)
+);
+const TimelineView = dynamic(() =>
+  import("@/components/database/views/timeline-view").then((m) => m.TimelineView)
+);
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PROPERTY_TYPES, type PropertyType } from "@/lib/database-properties";

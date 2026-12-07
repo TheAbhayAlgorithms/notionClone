@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -17,11 +18,18 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { BlockEditor } from "@/components/editor/block-editor";
 import { RowPropertiesPanel } from "@/components/database/row-properties-panel";
 import { CommentsPanel } from "@/components/workspace/comments-panel";
 import { HistoryPanel } from "@/components/workspace/history-panel";
 import { ShareDialog } from "@/components/workspace/share-dialog";
+
+const BlockEditor = dynamic(
+  () => import("@/components/editor/block-editor").then((m) => m.BlockEditor),
+  {
+    ssr: false,
+    loading: () => <div className="py-6 text-xs text-muted-foreground">Loading editor...</div>,
+  }
+);
 import { Button } from "@/components/ui/button";
 import { useWorkspacePages } from "@/components/workspace/workspace-pages-context";
 import type { TipTapDocument, VersionedPageDocument } from "@/lib/editor-schema";

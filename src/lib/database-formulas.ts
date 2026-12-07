@@ -429,6 +429,7 @@ export function propertyValueToScalar(val: PropertyValue | undefined): FormulaSc
   switch (val.type) {
     case "title":
     case "text":
+    case "ai_autofill":
       return val.value;
     case "number":
     case "checkbox":
