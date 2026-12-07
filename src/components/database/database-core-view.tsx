@@ -140,6 +140,20 @@ export function DatabaseCoreView({
               </div>
             </form>
           )}
+          <a
+            href={`/api/workspaces/${workspaceId}/databases/${databaseId}/export?format=csv`}
+            data-testid="export-database-csv"
+            className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-xs font-medium hover:bg-accent"
+          >
+            Export CSV
+          </a>
+          <a
+            href={`/api/workspaces/${workspaceId}/databases/${databaseId}/export?format=json`}
+            data-testid="export-database-json"
+            className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-xs font-medium hover:bg-accent"
+          >
+            Export JSON
+          </a>
         </div>
       </div>
 
