@@ -3,6 +3,7 @@
 import * as React from "react";
 import { HelpCircle, Menu, PanelLeft, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { OfflineSyncBadge } from "@/components/pwa/pwa-provider";
 import { NotificationsInbox } from "@/components/shell/notifications-inbox";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 
@@ -70,6 +71,7 @@ export function TopBar({
             <HelpCircle className="h-4 w-4" />
           </Button>
         )}
+        {hasWorkspace && <OfflineSyncBadge />}
         {hasWorkspace && <NotificationsInbox />}
         <ThemeToggle />
       </div>
