@@ -278,6 +278,19 @@ export const SLASH_COMMAND_REGISTRY: readonly SlashCommandItem[] = [
         .run();
     },
   },
+  {
+    id: "askAi",
+    title: "Ask AI",
+    description: "Generate or edit content with AI",
+    aliases: ["ai", "ask", "generate", "assistant"],
+    icon: "✨",
+    group: "Advanced",
+    run: () => {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("notion-ask-ai"));
+      }
+    },
+  },
 ];
 
 /**

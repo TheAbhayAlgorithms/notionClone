@@ -19,6 +19,7 @@ export const PROPERTY_TYPES = [
   "created_time",
   "last_edited_time",
   "created_by",
+  "ai_autofill",
 ] as const;
 
 export type PropertyType = (typeof PROPERTY_TYPES)[number];
@@ -100,7 +101,8 @@ export type PropertyValue =
   | { type: "formula"; value: string | number | boolean | null }
   | { type: "created_time"; value: string | null }
   | { type: "last_edited_time"; value: string | null }
-  | { type: "created_by"; value: string | null };
+  | { type: "created_by"; value: string | null }
+  | { type: "ai_autofill"; value: string };
 
 export interface PropertyConfig {
   format?: NumberFormat;
@@ -113,6 +115,7 @@ export interface PropertyConfig {
   rollupTargetPropertyId?: string;
   rollupFunction?: RollupFunction;
   formulaExpression?: string;
+  aiPromptTemplate?: string;
 }
 
 export const selectOptionSchema = z.object({
@@ -134,6 +137,7 @@ export const propertyConfigSchema = z.object({
   rollupTargetPropertyId: z.string().uuid().optional(),
   rollupFunction: z.enum(ROLLUP_FUNCTIONS).optional(),
   formulaExpression: z.string().max(2000).optional(),
+  aiPromptTemplate: z.string().max(2000).optional(),
 });
 
 export const dateValueSchema = z.object({
@@ -176,6 +180,7 @@ export const PROPERTY_VALUE_SCHEMAS = {
     value: z.string().nullable(),
   }),
   created_by: z.object({ type: z.literal("created_by"), value: z.string().nullable() }),
+  ai_autofill: z.object({ type: z.literal("ai_autofill"), value: z.string() }),
 } as const;
 
 export const propertyValueSchema = z.discriminatedUnion("type", [
@@ -197,6 +202,7 @@ export const propertyValueSchema = z.discriminatedUnion("type", [
   PROPERTY_VALUE_SCHEMAS.created_time,
   PROPERTY_VALUE_SCHEMAS.last_edited_time,
   PROPERTY_VALUE_SCHEMAS.created_by,
+  PROPERTY_VALUE_SCHEMAS.ai_autofill,
 ]);
 
 function unwrapRawInput(input: unknown): unknown {
@@ -253,6 +259,9 @@ export function coerceValue(targetType: PropertyType, input: unknown): PropertyV
 
     case "text":
       return { type: "text", value: toStringValue(raw) };
+
+    case "ai_autofill":
+      return { type: "ai_autofill", value: toStringValue(raw) };
 
     case "number": {
       if (raw === null || raw === undefined || raw === "") {
@@ -453,6 +462,7 @@ export function isPropertyValueEmpty(val: PropertyValue): boolean {
   switch (val.type) {
     case "title":
     case "text":
+    case "ai_autofill":
       return val.value.trim() === "";
     case "number":
     case "select":

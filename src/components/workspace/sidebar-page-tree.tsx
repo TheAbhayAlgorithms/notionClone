@@ -24,11 +24,13 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  Sparkles,
   Star,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AskWorkspaceDialog } from "@/components/workspace/ask-workspace-dialog";
 import { ImportExportDialog } from "@/components/workspace/import-export-dialog";
 import { TrashPanel } from "@/components/workspace/trash-panel";
 import { useWorkspacePages } from "@/components/workspace/workspace-pages-context";
@@ -332,6 +334,7 @@ export function SidebarPageTree() {
 
   const [trashOpen, setTrashOpen] = React.useState(false);
   const [importExportOpen, setImportExportOpen] = React.useState(false);
+  const [askAiOpen, setAskAiOpen] = React.useState(false);
   const [activeDragPage, setActiveDragPage] = React.useState<PageTreeNode | null>(null);
 
   const sensors = useSensors(
@@ -544,6 +547,17 @@ export function SidebarPageTree() {
           variant="ghost"
           size="sm"
           className="w-full justify-start text-muted-foreground"
+          data-testid="open-ask-ai-button"
+          onClick={() => setAskAiOpen(true)}
+        >
+          <Sparkles className="h-4 w-4 text-primary" />
+          Ask AI
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start text-muted-foreground"
           data-testid="open-import-export-button"
           onClick={() => setImportExportOpen(true)}
         >
@@ -567,6 +581,11 @@ export function SidebarPageTree() {
       <ImportExportDialog
         open={importExportOpen}
         onClose={() => setImportExportOpen(false)}
+        workspaceId={workspaceId}
+      />
+      <AskWorkspaceDialog
+        open={askAiOpen}
+        onClose={() => setAskAiOpen(false)}
         workspaceId={workspaceId}
       />
     </div>

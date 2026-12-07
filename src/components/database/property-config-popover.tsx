@@ -70,6 +70,14 @@ export function PropertyConfigPopover({
     property.config.rollupFunction ?? "count"
   );
   const [formulaExpr, setFormulaExpr] = React.useState(property.config.formulaExpression ?? "");
+  const [aiTemplate, setAiTemplate] = React.useState(
+    property.config.aiPromptTemplate ?? "Summarize {{Title}}"
+  );
+  const [aiCostEstimate, setAiCostEstimate] = React.useState<{
+    estimatedTokens: number;
+    estimatedUsd: string;
+  } | null>(null);
+  const [aiRunning, setAiRunning] = React.useState(false);
   const [configError, setConfigError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -638,6 +646,95 @@ export function PropertyConfigPopover({
           >
             Save formula
           </Button>
+        </div>
+      )}
+
+      {property.type === "ai_autofill" && (
+        <div className="space-y-2 border-t border-border pt-2">
+          <div className="text-[11px] font-medium text-muted-foreground">
+            AI Autofill Prompt Template
+          </div>
+          <Input
+            value={aiTemplate}
+            onChange={(e) => setAiTemplate(e.target.value)}
+            placeholder="e.g. Summarize {{Title}}"
+            data-testid="ai-autofill-template-input"
+          />
+          <div className="flex flex-wrap gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={async () => {
+                await fetch(
+                  `/api/workspaces/${workspaceId}/databases/${databaseId}/properties/${property.id}`,
+                  {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ config: { aiPromptTemplate: aiTemplate } }),
+                  }
+                );
+                const estRes = await fetch(
+                  `/api/workspaces/${workspaceId}/databases/${databaseId}/ai-autofill`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ propertyId: property.id, estimateOnly: true }),
+                  }
+                );
+                if (estRes.ok) {
+                  const data = (await estRes.json()) as {
+                    estimatedTokens: number;
+                    estimatedUsd: string;
+                  };
+                  setAiCostEstimate(data);
+                }
+              }}
+              data-testid="ai-autofill-estimate-button"
+            >
+              Save &amp; Estimate
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={aiRunning}
+              onClick={async () => {
+                setAiRunning(true);
+                try {
+                  await fetch(
+                    `/api/workspaces/${workspaceId}/databases/${databaseId}/properties/${property.id}`,
+                    {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ config: { aiPromptTemplate: aiTemplate } }),
+                    }
+                  );
+                  const res = await fetch(
+                    `/api/workspaces/${workspaceId}/databases/${databaseId}/ai-autofill`,
+                    {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ propertyId: property.id }),
+                    }
+                  );
+                  if (res.ok) {
+                    onUpdated();
+                    onClose();
+                  }
+                } finally {
+                  setAiRunning(false);
+                }
+              }}
+              data-testid="ai-autofill-run-all"
+            >
+              {aiRunning ? "Running..." : "Run on all rows"}
+            </Button>
+          </div>
+          {aiCostEstimate && (
+            <p data-testid="ai-autofill-cost" className="text-[11px] text-muted-foreground">
+              Est. {aiCostEstimate.estimatedTokens} tokens ({aiCostEstimate.estimatedUsd})
+            </p>
+          )}
         </div>
       )}
 

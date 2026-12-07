@@ -9,6 +9,7 @@ import {
   type SearchQuery,
 } from "@/lib/search-provider";
 import { requireMember } from "@/server/permissions";
+import { reindexPageEmbeddings } from "@/server/services/ai";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -39,6 +40,7 @@ export class PostgresSearchProvider implements SearchProvider {
       where: { id: pageId },
       select: {
         id: true,
+        workspaceId: true,
         title: true,
         properties: true,
         blocks: { select: { content: true } },
@@ -63,6 +65,12 @@ export class PostgresSearchProvider implements SearchProvider {
       propsText,
       page.id
     );
+
+    void reindexPageEmbeddings(
+      page.workspaceId,
+      page.id,
+      [page.title, contentText, propsText].filter(Boolean).join("\n")
+    ).catch(() => {});
   }
 
   async search(input: SearchQuery): Promise<SearchHit[]> {

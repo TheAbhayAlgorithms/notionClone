@@ -11,9 +11,11 @@ import {
   Link2,
   MessageSquarePlus,
   Palette,
+  Sparkles,
   Strikethrough,
   Underline,
 } from "lucide-react";
+import type { AiEditorAction } from "@/lib/ai";
 import { BLOCK_COLORS } from "@/lib/editor-schema";
 import { cn } from "@/lib/utils";
 
@@ -28,12 +30,15 @@ const HIGHLIGHT_SWATCHES = [
 export function FloatingToolbar({
   editor,
   onCommentSelection,
+  onAiAction,
 }: {
   editor: Editor;
   onCommentSelection?: (quotedText: string) => void;
+  onAiAction?: (action: AiEditorAction, selectedText: string) => void;
 }) {
   const [linkOpen, setLinkOpen] = React.useState(false);
   const [colorOpen, setColorOpen] = React.useState(false);
+  const [aiOpen, setAiOpen] = React.useState(false);
   const [linkUrl, setLinkUrl] = React.useState("");
 
   function openLinkEditor() {
@@ -166,7 +171,56 @@ export function FloatingToolbar({
               <span>Comment</span>
             </button>
           )}
+          {onAiAction && (
+            <button
+              type="button"
+              aria-label="Ask AI on selection"
+              data-testid="floating-ai-button"
+              onClick={() => {
+                setAiOpen((prev) => !prev);
+                setLinkOpen(false);
+                setColorOpen(false);
+              }}
+              className="flex h-7 items-center gap-1 rounded px-2 text-xs text-primary hover:bg-accent cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>AI</span>
+            </button>
+          )}
         </div>
+
+        {aiOpen && onAiAction && (
+          <div
+            data-testid="floating-ai-menu"
+            className="flex flex-wrap gap-1 border-t border-border p-1.5"
+          >
+            {(
+              [
+                { id: "improve", label: "Improve writing" },
+                { id: "fix_grammar", label: "Fix grammar" },
+                { id: "shorten", label: "Shorten" },
+                { id: "expand", label: "Expand" },
+                { id: "change_tone", label: "Change tone" },
+                { id: "translate", label: "Translate" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                data-testid={`ai-action-${opt.id}`}
+                onClick={() => {
+                  const { from, to } = editor.state.selection;
+                  const text = editor.state.doc.textBetween(from, to, " ").trim();
+                  setAiOpen(false);
+                  onAiAction(opt.id, text);
+                }}
+                className="rounded border border-border px-2 py-0.5 text-[11px] hover:bg-accent cursor-pointer"
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {linkOpen && (
           <form

@@ -3,13 +3,15 @@
 import * as React from "react";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { ImagePlus, Redo2, Undo2, Wifi, WifiOff } from "lucide-react";
+import { ImagePlus, Redo2, Sparkles, Undo2, Wifi, WifiOff } from "lucide-react";
 import { IndexeddbPersistence } from "y-indexeddb";
 import * as Y from "yjs";
+import { AiAssistantPopover } from "@/components/editor/ai-assistant-popover";
 import { BlockHandleOverlay } from "@/components/editor/block-handle-overlay";
 import { createEditorExtensions } from "@/components/editor/extensions";
 import type { WorkspaceSuggestionSource } from "@/components/editor/extensions/trigger-menus";
 import { FloatingToolbar } from "@/components/editor/floating-toolbar";
+import type { AiEditorAction } from "@/lib/ai";
 import { isLikelyMarkdown, parseMarkdownToTipTapBlocks } from "@/lib/editor-markdown";
 import {
   CURRENT_DOC_SCHEMA_VERSION,
@@ -65,6 +67,10 @@ export function BlockEditor({
     "connecting" | "connected" | "disconnected"
   >("connecting");
   const [presenceUsers, setPresenceUsers] = React.useState<PresenceUser[]>([]);
+  const [aiState, setAiState] = React.useState<{
+    action: AiEditorAction;
+    selectedText: string;
+  } | null>(null);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const saveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -362,6 +368,14 @@ export function BlockEditor({
     editor.commands.setContent(restoredContent.doc);
   }, [editor, restoredContent]);
 
+  React.useEffect(() => {
+    function onAskAi() {
+      setAiState({ action: "ask_ai", selectedText: "" });
+    }
+    window.addEventListener("notion-ask-ai", onAskAi);
+    return () => window.removeEventListener("notion-ask-ai", onAskAi);
+  }, []);
+
   async function handleToolbarImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !editor) return;
@@ -471,10 +485,61 @@ export function BlockEditor({
         </div>
       </div>
 
+      {/* Page AI Actions */}
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+          <Sparkles className="h-3 w-3 text-primary" />
+          AI:
+        </span>
+        {(
+          [
+            { id: "summarize", label: "Summarize page" },
+            { id: "action_items", label: "Extract action items" },
+            { id: "outline", label: "Generate outline" },
+            { id: "continue_writing", label: "Continue writing" },
+          ] as const
+        ).map((act) => (
+          <button
+            key={act.id}
+            type="button"
+            data-testid={`page-ai-${act.id}`}
+            onClick={() => {
+              const pageText = editor?.getText() ?? "";
+              setAiState({ action: act.id, selectedText: pageText });
+            }}
+            className="rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+          >
+            {act.label}
+          </button>
+        ))}
+      </div>
+
+      {aiState && (
+        <AiAssistantPopover
+          workspaceId={workspaceId}
+          pageId={pageId}
+          initialAction={aiState.action}
+          selectedText={aiState.selectedText}
+          onInsert={(text) => {
+            editor?.chain().focus().insertContent(text).run();
+            setAiState(null);
+          }}
+          onReplace={(text) => {
+            editor?.chain().focus().deleteSelection().insertContent(text).run();
+            setAiState(null);
+          }}
+          onClose={() => setAiState(null)}
+        />
+      )}
+
       <div ref={containerRef} className="relative pl-10">
         {editor && (
           <>
-            <FloatingToolbar editor={editor} onCommentSelection={onRequestComment} />
+            <FloatingToolbar
+              editor={editor}
+              onCommentSelection={onRequestComment}
+              onAiAction={(action, selectedText) => setAiState({ action, selectedText })}
+            />
             <BlockHandleOverlay editor={editor} containerRef={containerRef} />
           </>
         )}

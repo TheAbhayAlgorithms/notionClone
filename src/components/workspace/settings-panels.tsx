@@ -37,8 +37,23 @@ export function SettingsPanels({ user, workspace }: SettingsPanelsProps) {
   const [wsIcon, setWsIcon] = React.useState(workspace.icon ?? "📝");
   const [savingWs, setSavingWs] = React.useState(false);
   const [deletingWs, setDeletingWs] = React.useState(false);
+  const [aiEnabled, setAiEnabled] = React.useState(true);
   const [wsMsg, setWsMsg] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    void fetch(`/api/workspaces/${workspace.id}/ai/settings`).then(async (res) => {
+      if (!res.ok || cancelled) return;
+      const d = (await res.json()) as { aiEnabled?: boolean };
+      if (!cancelled && typeof d.aiEnabled === "boolean") {
+        setAiEnabled(d.aiEnabled);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [workspace.id]);
 
   const canEditWorkspace = workspace.role === "owner" || workspace.role === "admin";
   const isOwner = workspace.role === "owner";
@@ -297,6 +312,41 @@ export function SettingsPanels({ user, workspace }: SettingsPanelsProps) {
       </Card>
 
       <IntegrationsPanel workspaceId={workspace.id} canManage={canEditWorkspace} />
+
+      {canEditWorkspace && (
+        <Card data-testid="ai-settings-card">
+          <CardHeader>
+            <CardTitle>AI Features</CardTitle>
+            <CardDescription>
+              Enable or disable AI writing, autofill, and workspace Q&amp;A for this workspace.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between">
+            <span className="text-sm">
+              Workspace AI is currently <strong>{aiEnabled ? "enabled" : "disabled"}</strong>
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid="ai-enabled-toggle"
+              onClick={async () => {
+                const next = !aiEnabled;
+                const res = await fetch(`/api/workspaces/${workspace.id}/ai/settings`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ aiEnabled: next }),
+                });
+                if (res.ok) {
+                  setAiEnabled(next);
+                }
+              }}
+            >
+              {aiEnabled ? "Disable AI" : "Enable AI"}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
