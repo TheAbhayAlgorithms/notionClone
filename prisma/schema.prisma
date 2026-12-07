@@ -112,6 +112,9 @@ model Workspace {
   files        File[]
   templates    Template[]
   transferJobs TransferJob[]
+  apiTokens    ApiToken[]
+  webhooks     WebhookEndpoint[]
+  integrations IntegrationConnection[]
 
   @@map("workspaces")
 }
@@ -472,4 +475,72 @@ model TransferJob {
 
   @@index([workspaceId, createdAt])
   @@map("transfer_jobs")
+}
+
+model ApiToken {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId    String    @map("workspace_id") @db.Uuid
+  createdBy      String    @map("created_by") @db.Uuid
+  name           String
+  tokenPrefix    String    @map("token_prefix")
+  tokenHash      String    @unique @map("token_hash")
+  scopes         String[]  @default(["read"])
+  allowedPageIds String[]  @default([]) @map("allowed_page_ids")
+  lastUsedAt     DateTime? @map("last_used_at") @db.Timestamptz()
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("api_tokens")
+}
+
+model WebhookEndpoint {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  url         String
+  secret      String
+  events      String[]
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  workspace  Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
+
+  @@index([workspaceId])
+  @@map("webhook_endpoints")
+}
+
+model WebhookDelivery {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  webhookId    String    @map("webhook_id") @db.Uuid
+  event        String
+  payload      Json
+  status       String    @default("pending") // "pending" | "delivered" | "failed"
+  httpStatus   Int?      @map("http_status")
+  attempt      Int       @default(1)
+  responseBody String?   @map("response_body")
+  nextRetryAt  DateTime? @map("next_retry_at") @db.Timestamptz()
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  webhook WebhookEndpoint @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+
+  @@index([webhookId, createdAt])
+  @@map("webhook_deliveries")
+}
+
+model IntegrationConnection {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  provider    String   // "slack" | "google_calendar" | "github"
+  name        String
+  config      Json     @default("{}")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, provider])
+  @@map("integration_connections")
 }
