@@ -28,6 +28,8 @@ import {
 } from "@/server/services/relations";
 import { indexPageForSearch } from "@/server/services/search";
 import { notifyDatabaseChanged } from "@/server/realtime/db-pubsub";
+import { dispatchIntegrationEvent } from "@/server/integrations/adapter";
+import { emitWebhookEvent } from "@/server/services/webhooks";
 
 export interface DbPropertyDTO {
   id: string;
@@ -701,6 +703,18 @@ export async function createRow(
   if (!row) {
     throw new NotFoundError("Row not found after creation");
   }
+  void emitWebhookEvent(workspaceId, "row.created", {
+    databaseId,
+    rowId: row.id,
+    title: row.title,
+  });
+  void dispatchIntegrationEvent(workspaceId, {
+    event: "row.created",
+    workspaceId,
+    databaseId,
+    pageId: row.id,
+    title: row.title,
+  });
   return row;
 }
 
@@ -767,6 +781,18 @@ export async function updateRowProperty(
 
   await indexPageForSearch(rowId);
   void notifyDatabaseChanged(workspaceId, databaseId);
+  void emitWebhookEvent(workspaceId, "row.updated", {
+    databaseId,
+    rowId,
+    propertyId,
+  });
+  void dispatchIntegrationEvent(workspaceId, {
+    event: "row.updated",
+    workspaceId,
+    databaseId,
+    pageId: rowId,
+    details: { propertyId },
+  });
 
   return { id: rowId, propertyId, value: coerced };
 }

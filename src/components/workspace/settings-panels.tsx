@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Trash2, Upload } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { IntegrationsPanel } from "@/components/workspace/integrations-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -294,6 +295,8 @@ export function SettingsPanels({ user, workspace }: SettingsPanelsProps) {
           )}
         </CardContent>
       </Card>
+
+      <IntegrationsPanel workspaceId={workspace.id} canManage={canEditWorkspace} />
     </div>
   );
 }

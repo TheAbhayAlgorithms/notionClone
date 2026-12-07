@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Notion Clone Web Clipper",
+  "version": "1.0.0",
+  "description": "Save the current web page or text selection to a Notion Clone page or database.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Clip to Notion Clone"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

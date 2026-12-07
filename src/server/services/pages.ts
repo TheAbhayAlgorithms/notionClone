@@ -14,6 +14,7 @@ import { requireMember } from "@/server/permissions";
 import { notifyDatabaseChanged } from "@/server/realtime/db-pubsub";
 import { isAllowedAvatarMime, uploadPageCoverToS3 } from "@/server/s3";
 import { indexPageForSearch } from "@/server/services/search";
+import { emitWebhookEvent } from "@/server/services/webhooks";
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
@@ -274,6 +275,10 @@ export async function createPage(
   });
 
   await indexPageForSearch(created.id);
+  void emitWebhookEvent(workspaceId, "page.created", {
+    pageId: created.id,
+    title: created.title,
+  });
 
   return {
     ...created,
@@ -361,6 +366,10 @@ export async function updatePage(
   });
 
   await indexPageForSearch(pageId);
+  void emitWebhookEvent(workspaceId, "page.updated", {
+    pageId,
+    title: input.title,
+  });
 
   return getPage(workspaceId, pageId);
 }

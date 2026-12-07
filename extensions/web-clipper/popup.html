@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Web Clipper</title>
+    <style>
+      body { font-family: system-ui, sans-serif; width: 320px; margin: 12px; }
+      label { display: block; font-size: 12px; margin-top: 8px; font-weight: 600; }
+      input, select, textarea, button { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px; font-size: 12px; }
+      button { margin-top: 12px; cursor: pointer; font-weight: 600; }
+      #status { font-size: 12px; margin-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <h3 style="margin:0 0 8px">Clip to Workspace</h3>
+    <label>API Base URL</label>
+    <input id="baseUrl" value="http://localhost:3000" />
+    <label>Bearer Token</label>
+    <input id="token" type="password" placeholder="ntn_..." />
+    <label>Title</label>
+    <input id="title" />
+    <label>Selection / Note (Markdown)</label>
+    <textarea id="markdown" rows="3"></textarea>
+    <label>Destination</label>
+    <select id="targetType">
+      <option value="page">New Root Page</option>
+      <option value="database">Database Row</option>
+    </select>
+    <label>Database ID (if Database Row)</label>
+    <input id="databaseId" placeholder="UUID" />
+    <button id="saveBtn">Save Clip</button>
+    <div id="status"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>

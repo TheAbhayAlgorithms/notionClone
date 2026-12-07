@@ -8,6 +8,7 @@ import {
   notifyUserRealtime,
   sendNotificationEmail,
 } from "@/server/services/notifications";
+import { emitWebhookEvent } from "@/server/services/webhooks";
 
 export interface CommentDTO {
   id: string;
@@ -234,6 +235,12 @@ export async function createComment(
           select: { id: true, name: true, email: true },
         })
       : [];
+
+  void emitWebhookEvent(workspaceId, "comment.created", {
+    pageId,
+    commentId: created.id,
+    authorId: actor.userId,
+  });
 
   return {
     comment: {
