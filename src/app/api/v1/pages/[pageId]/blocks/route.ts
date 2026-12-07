@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { generateKeyBetween } from "fractional-indexing";
+import { yXmlFragmentToProsemirrorJSON } from "y-prosemirror";
 import * as Y from "yjs";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import {
   buildDocumentFromStoredBlocks,
   CURRENT_DOC_SCHEMA_VERSION,
+  type TipTapDocument,
   type TipTapNode,
 } from "@/lib/editor-schema";
 import { markdownToBlocks } from "@/lib/import-export/converters";
 import { compareFractionalPositions } from "@/lib/page-tree";
 import { handleApiError, NotFoundError } from "@/server/errors";
-import { extractTipTapJsonFromYDoc, loadOrMigratePageYDoc } from "@/server/realtime/ydoc-blocks";
 import { authenticateApiToken } from "@/server/services/public-api";
 import { indexPageForSearch } from "@/server/services/search";
 import { emitWebhookEvent } from "@/server/services/webhooks";
@@ -38,10 +39,32 @@ export async function GET(req: NextRequest, context: RouteContext) {
     });
     if (!page) throw new NotFoundError("Page not found");
 
-    const ydoc = new Y.Doc();
-    await loadOrMigratePageYDoc(pId, ydoc);
-    const doc = extractTipTapJsonFromYDoc(ydoc);
-    return NextResponse.json({ pageId: pId, doc });
+    const storedYdoc = await db.pageYdoc.findUnique({
+      where: { pageId: pId },
+      select: { state: true },
+    });
+    if (storedYdoc) {
+      const ydoc = new Y.Doc();
+      Y.applyUpdate(ydoc, new Uint8Array(storedYdoc.state));
+      const fragment = ydoc.getXmlFragment("default");
+      const raw =
+        fragment.length > 0 ? (yXmlFragmentToProsemirrorJSON(fragment) as TipTapDocument) : null;
+      const doc: TipTapDocument =
+        raw && Array.isArray(raw.content) && raw.content.length > 0
+          ? raw
+          : { type: "doc", content: [{ type: "paragraph" }] };
+      return NextResponse.json({ pageId: pId, doc });
+    }
+
+    const rawBlocks = await db.block.findMany({
+      where: { pageId: pId },
+      select: { id: true, type: true, content: true, position: true },
+    });
+    const sorted = [...rawBlocks].sort((a, b) =>
+      compareFractionalPositions(a.position, b.position)
+    );
+    const versioned = buildDocumentFromStoredBlocks(sorted);
+    return NextResponse.json({ pageId: pId, doc: versioned.doc });
   } catch (error) {
     return handleApiError(error);
   }

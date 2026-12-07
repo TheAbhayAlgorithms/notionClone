@@ -50,6 +50,7 @@ test.describe("Public API v1, Webhooks & Integrations (M17)", () => {
     await page.getByTestId("api-token-name-input").fill("RW Token");
     await page.getByTestId("api-token-scope-select").selectOption("read_write");
     await page.getByTestId("create-api-token-button").click();
+    await expect(page.locator('[data-testid^="api-token-row-"]')).toHaveCount(2);
     const rwToken = (await page.getByTestId("created-api-token-banner").textContent())!.trim();
 
     const createPageRes = await page.request.post("/api/v1/pages", {

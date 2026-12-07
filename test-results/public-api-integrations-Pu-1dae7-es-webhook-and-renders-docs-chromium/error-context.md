@@ -14,8 +14,8 @@
 ```
 Error: expect(received).toBe(expected) // Object.is equality
 
-Expected: 201
-Received: 403
+Expected: 200
+Received: 500
 ```
 
 # Page snapshot
@@ -36,13 +36,13 @@ Received: 403
             - generic [ref=f3e20]: Search
             - generic [ref=f3e25]: ⌘K
           - link "Overview" [ref=f3e26] [cursor=pointer]:
-            - /url: /w/da69895b-2a5e-4384-b7a2-982ba3d60d4e
+            - /url: /w/443b9dac-f2d7-4b16-bfa2-ee8b35fef56a
           - link "Templates" [ref=f3e31] [cursor=pointer]:
-            - /url: /w/da69895b-2a5e-4384-b7a2-982ba3d60d4e/templates
+            - /url: /w/443b9dac-f2d7-4b16-bfa2-ee8b35fef56a/templates
           - link "Members" [ref=f3e37] [cursor=pointer]:
-            - /url: /w/da69895b-2a5e-4384-b7a2-982ba3d60d4e/members
+            - /url: /w/443b9dac-f2d7-4b16-bfa2-ee8b35fef56a/members
           - link "Settings" [ref=f3e44] [cursor=pointer]:
-            - /url: /w/da69895b-2a5e-4384-b7a2-982ba3d60d4e/settings
+            - /url: /w/443b9dac-f2d7-4b16-bfa2-ee8b35fef56a/settings
         - generic [ref=f3e49]:
           - generic [ref=f3e50]:
             - generic [ref=f3e51]:
@@ -58,8 +58,8 @@ Received: 403
             - button "Trash" [ref=f3e71] [cursor=pointer]
       - generic [ref=f3e75]:
         - generic [ref=f3e76]:
-          - generic "m17-1796635373397@example.com" [ref=f3e77]: M
-          - paragraph [ref=f3e79]: m17-1796635373397@example.com
+          - generic "m17-1796635422437@example.com" [ref=f3e77]: M
+          - paragraph [ref=f3e79]: m17-1796635422437@example.com
         - button "Sign out" [ref=f3e80] [cursor=pointer]
     - generic [ref=f3e84]:
       - banner [ref=f3e85]:
@@ -79,10 +79,10 @@ Received: 403
           - generic [ref=f3e112]:
             - generic [ref=f3e113]:
               - heading "Profile" [level=3] [ref=f3e114]
-              - paragraph [ref=f3e115]: Signed in as m17-1796635373397@example.com
+              - paragraph [ref=f3e115]: Signed in as m17-1796635422437@example.com
             - generic [ref=f3e116]:
               - generic [ref=f3e117]:
-                - generic "m17-1796635373397@example.com" [ref=f3e118]: M
+                - generic "m17-1796635422437@example.com" [ref=f3e118]: M
                 - generic [ref=f3e119]:
                   - generic [ref=f3e120] [cursor=pointer]: Upload avatar
                   - paragraph [ref=f3e124]: PNG, JPEG, WebP, or GIF up to 2 MB.
@@ -129,19 +129,19 @@ Received: 403
                   - textbox "Optional allowed page IDs (comma-separated)" [ref=f3e173]
                   - button "Create token" [active] [ref=f3e174] [cursor=pointer]
                 - generic [ref=f3e175]:
-                  - code [ref=f3e176]: ntn_45ff8d12d55021f8f87e64ce5f957347a036c9e52ad887d1
+                  - code [ref=f3e176]: ntn_1bcd777e6df938eeae9322f303090b41d243b189022154a7
                   - button [ref=f3e177] [cursor=pointer]
                 - generic [ref=f3e181]:
                   - generic [ref=f3e182]:
                     - generic [ref=f3e183]:
                       - text: RW Token
-                      - generic [ref=f3e184]: (ntn_45ff8d12...)
+                      - generic [ref=f3e184]: (ntn_1bcd777e...)
                       - text: read, write
                     - button [ref=f3e185] [cursor=pointer]
                   - generic [ref=f3e189]:
                     - generic [ref=f3e190]:
                       - text: Read Only Token
-                      - generic [ref=f3e191]: (ntn_133acf9f...)
+                      - generic [ref=f3e191]: (ntn_68d5c95c...)
                       - text: read
                     - button [ref=f3e192] [cursor=pointer]
               - generic [ref=f3e196]:
@@ -235,38 +235,39 @@ Received: 403
   50 |     await page.getByTestId("api-token-name-input").fill("RW Token");
   51 |     await page.getByTestId("api-token-scope-select").selectOption("read_write");
   52 |     await page.getByTestId("create-api-token-button").click();
-  53 |     const rwToken = (await page.getByTestId("created-api-token-banner").textContent())!.trim();
-  54 | 
-  55 |     const createPageRes = await page.request.post("/api/v1/pages", {
-  56 |       headers: { Authorization: `Bearer ${rwToken}` },
-  57 |       data: { title: "API Created Page", markdown: "Hello from **v1**" },
-  58 |     });
-> 59 |     expect(createPageRes.status()).toBe(201);
-     |                                    ^ Error: expect(received).toBe(expected) // Object.is equality
-  60 |     const createdPage = (await createPageRes.json()) as { page: { id: string; title: string } };
-  61 |     expect(createdPage.page.title).toBe("API Created Page");
-  62 | 
-  63 |     const blocksRes = await page.request.get(`/api/v1/pages/${createdPage.page.id}/blocks`, {
-  64 |       headers: { Authorization: `Bearer ${rwToken}` },
-  65 |     });
-  66 |     expect(blocksRes.status()).toBe(200);
-  67 | 
-  68 |     // 3. Create a webhook in Settings > Integrations
-  69 |     await page.getByTestId("webhook-url-input").fill("https://example.com/webhook-receiver");
-  70 |     await page.getByTestId("create-webhook-button").click();
-  71 |     await expect(page.getByTestId("created-webhook-secret")).toBeVisible();
-  72 | 
-  73 |     // 4. Visit Developer Docs generated from OpenAPI spec
-  74 |     await page.getByTestId("developer-docs-link").click();
-  75 |     await page.waitForURL("**/docs");
-  76 |     await expect(page.getByTestId("openapi-endpoints-list")).toContainText("/pages");
-  77 |     await expect(page.getByTestId("openapi-endpoints-list")).toContainText(
-  78 |       "/databases/{databaseId}/query"
-  79 |     );
-  80 | 
-  81 |     const specRes = await page.request.get("/api/v1/openapi.json");
-  82 |     expect(specRes.ok()).toBeTruthy();
-  83 |   });
-  84 | });
-  85 | 
+  53 |     await expect(page.locator('[data-testid^="api-token-row-"]')).toHaveCount(2);
+  54 |     const rwToken = (await page.getByTestId("created-api-token-banner").textContent())!.trim();
+  55 | 
+  56 |     const createPageRes = await page.request.post("/api/v1/pages", {
+  57 |       headers: { Authorization: `Bearer ${rwToken}` },
+  58 |       data: { title: "API Created Page", markdown: "Hello from **v1**" },
+  59 |     });
+  60 |     expect(createPageRes.status()).toBe(201);
+  61 |     const createdPage = (await createPageRes.json()) as { page: { id: string; title: string } };
+  62 |     expect(createdPage.page.title).toBe("API Created Page");
+  63 | 
+  64 |     const blocksRes = await page.request.get(`/api/v1/pages/${createdPage.page.id}/blocks`, {
+  65 |       headers: { Authorization: `Bearer ${rwToken}` },
+  66 |     });
+> 67 |     expect(blocksRes.status()).toBe(200);
+     |                                ^ Error: expect(received).toBe(expected) // Object.is equality
+  68 | 
+  69 |     // 3. Create a webhook in Settings > Integrations
+  70 |     await page.getByTestId("webhook-url-input").fill("https://example.com/webhook-receiver");
+  71 |     await page.getByTestId("create-webhook-button").click();
+  72 |     await expect(page.getByTestId("created-webhook-secret")).toBeVisible();
+  73 | 
+  74 |     // 4. Visit Developer Docs generated from OpenAPI spec
+  75 |     await page.getByTestId("developer-docs-link").click();
+  76 |     await page.waitForURL("**/docs");
+  77 |     await expect(page.getByTestId("openapi-endpoints-list")).toContainText("/pages");
+  78 |     await expect(page.getByTestId("openapi-endpoints-list")).toContainText(
+  79 |       "/databases/{databaseId}/query"
+  80 |     );
+  81 | 
+  82 |     const specRes = await page.request.get("/api/v1/openapi.json");
+  83 |     expect(specRes.ok()).toBeTruthy();
+  84 |   });
+  85 | });
+  86 | 
 ```
